@@ -33,7 +33,28 @@ All facts (amounts, concentrations, passes, samples) come from `manifest.csv`, n
 
    Each group folder also has `estimate.png`, `estimates.csv`, `by_sample.csv`, `summary.csv` and `calibration.json`.
    A group is calibrated when it has at least 2 samples and 2 different amounts. If its facts are not confirmed
-   (the `source` is blank, `none` or "unconfirmed"), its report says so in a warning box.
+   (the `source` is blank, `none` or "unconfirmed"), its report says so in a warning box. A sample marked with `*` in
+   the report's table is one where the three ways of measuring disagree (information only).
+
+4. **A new recording (for example a new tumour).** Add it to the manifest without editing the file by hand, then run:
+
+       python -m suctionpeaks manifest add "new_data/tumour_A" "new_data/tumour_A_resuc" --material tumour --concentration high --sample tumour_A
+       python -m suctionpeaks run
+
+   One row is added per file; the rows that are there are not changed. Leave out `--amount` for a recording whose
+   amount you want to estimate (with a known amount, also give `--unit`). Other options: `--passes`, `--source`,
+   `--notes`, `--id`. Files that are not recordings and ids that are used already are refused.
+   `run` then estimates every sample without an amount with the calibration of the same material and concentration,
+   and prints a RESULT block for it. If the sample's peaks are more than 40 percent weaker or stronger than those of
+   the calibration samples, the block says "NOT RELIABLE" with a warning. The blocks and a report go to
+   `results/estimates/` (`report.html`, `estimates.csv`, one `.txt` per sample).
+
+5. **One estimate by id:** `python -m suctionpeaks estimate tumour_A` (the other recordings of the same sample are
+   used too). For a row with a known amount it also prints the known amount and the difference.
+
+6. **Pictures by id:** `python -m suctionpeaks strips tumour_A` makes equal-scale pictures in
+   `results/tumour_A/strips/`; the file and the number of passes come from the manifest. `run --pictures` makes them
+   for every analysed recording (about 40 seconds for all our recordings).
 
 ## Commands cheat sheet
 
@@ -57,6 +78,9 @@ It is rebuilt when the recording's size, time or content changes; a different re
 | Find the peaks in a recording | `python -m suctionpeaks analyze "data/FILE.csv"` | tables and an overview picture in `results/FILE/t85/`; the terminal shows timing, peak and cluster counts, groups and plateaus |
 | Same with another threshold | `python -m suctionpeaks analyze "data/FILE.csv" --threshold 50` | the same in `results/FILE/t50/` |
 | Pictures I can read (same time span and y range in every panel) | `python -m suctionpeaks.strips "data/FILE.csv" --passes 3` | `results/FILE/strips/`, one picture per suction pass (passes = re-suctions + 1) |
+| The same pictures, by manifest id (file and passes from the manifest) | `python -m suctionpeaks strips ID` | `results/ID/strips/`, one picture per pass, the id in every title |
+| Add new recordings to the manifest | `python -m suctionpeaks manifest add "FOLDER/FILE" --material tumour --concentration high` | new rows at the end of `manifest.csv` (blank amount = to estimate); the old rows are not changed |
+| Estimate a sample by id | `python -m suctionpeaks estimate ID` | a RESULT block in the terminal, and `results/estimates/` (report, table, one `.txt` per sample) |
 | Volume estimate from all known-volume recordings | `python -m suctionpeaks.volume` | `results/volume/`: figure, tables and calibration; reads `results/*/t85/` |
 | Volume of one new recording | `python -m suctionpeaks.volume --predict "results/NEW/t85/NEW_peaks.csv" --passes 1` | the estimated volume in ml for each pass |
 | The six demo figures | `python -m suctionpeaks demo "data/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv"` | six figures in `results/<name>/demo/` |

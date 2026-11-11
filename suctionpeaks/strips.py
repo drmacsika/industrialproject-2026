@@ -6,8 +6,11 @@ Here every panel shows exactly ``--window-s`` seconds (default 60) of adc2 above
 size everywhere. The file name is in every title. Only the busiest windows are drawn, so a 4.7 hour recording does not
 make hundreds of pictures.
 
-Run:  python -m suctionpeaks.strips "data/4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv" --passes 3
-      (pictures go to results/<recording name>/strips/)
+Run:  python -m suctionpeaks strips ID [ID ...]
+      (ID = the first column of manifest.csv; the file and its number of passes come from the manifest; pictures go
+      to results/<id>/strips/ and the id is in every title)
+The older form  python -m suctionpeaks.strips "data/FILE.csv" --passes 3  still works (pictures go to
+results/<recording name>/strips/); it prints a note that points to the form above.
 It uses the same cache as the other commands (the CSV is converted once). Needs the recording, not only the tables.
 """
 from __future__ import annotations
@@ -25,6 +28,8 @@ from .signal import baseline_samples, block_baseline
 from .volume import split_passes
 
 BUCKETS = 2000        # min/max pairs per panel (each one keeps the highest and lowest sample of its slice)
+OLD_COMMAND_NOTE = ("Note: this command takes the number of passes from --passes. Prefer: python -m suctionpeaks "
+                    "strips ID (file and passes from manifest.csv)")
 
 
 def pick_windows(times, t_lo: float, t_hi: float, window_s: float, count: int):
@@ -80,7 +85,9 @@ def draw_page(res, base, windows, window_s: float, ymax: float, title: str):
 
 
 def make_strips(path: str, out_dir: str, window_s: float = 60.0, count: int = 4, passes: int = 1,
-                ymax: float = 2500.0, threshold: float = 85.0, cache_dir: str = "cache", log=print):
+                ymax: float = 2500.0, threshold: float = 85.0, cache_dir: str = "cache", log=print, name=None):
+    """Pictures of the busiest windows, one per pass. name (for example the manifest id) is used in the picture names
+    and titles instead of the file name."""
     res = analyze(path, Params(threshold=threshold), cache_dir, log=lambda *a: None)
     base = block_baseline(res.recording.blocks)
     v = res.peaks[res.peaks["valid"]].sort_values("time_s")
@@ -91,13 +98,14 @@ def make_strips(path: str, out_dir: str, window_s: float = 60.0, count: int = 4,
     if note:
         log("Note: " + note)
     os.makedirs(out_dir, exist_ok=True)
-    stem = os.path.splitext(os.path.basename(path))[0]
+    stem = name or os.path.splitext(os.path.basename(path))[0]
+    title = name or os.path.basename(path)
     written = []
     for k, ix in enumerate(parts, 1):
         t = v["time_s"].to_numpy()[ix]
         t_lo = float(np.floor(t[0]))
         windows = pick_windows(v["time_s"].to_numpy()[ix], t_lo, float(t[-1]), window_s, count)
-        label = f"{os.path.basename(path)}, pass {k} of {len(parts)}" if len(parts) > 1 else os.path.basename(path)
+        label = f"{title}, pass {k} of {len(parts)}" if len(parts) > 1 else title
         fig = draw_page(res, base, windows, window_s, ymax, label)
         name = f"{stem}_pass{k}_strips.png" if len(parts) > 1 else f"{stem}_strips.png"
         fig.savefig(os.path.join(out_dir, name), dpi=90)
@@ -119,9 +127,58 @@ def main(argv=None) -> int:
     ap.add_argument("--cache-dir", default="cache")
     ap.add_argument("--out", default="results", help="root results folder; pictures go to <out>/<recording>/strips/ (default results)")
     a = ap.parse_args(argv)
+    print(OLD_COMMAND_NOTE)
     stem = os.path.splitext(os.path.basename(a.file))[0]
     paths = make_strips(a.file, os.path.join(a.out, stem, "strips"), a.window_s, a.count, a.passes, a.ymax, a.threshold, a.cache_dir)
     return 0 if paths else 2
+
+
+def main_by_id(argv=None) -> int:
+    """python -m suctionpeaks strips ID [ID ...]: the file and its passes come from the manifest."""
+    from .io import RecordingError
+    from .manifest import ManifestError, read_manifest
+
+    ap = argparse.ArgumentParser(prog="python -m suctionpeaks strips",
+                                 description="Equal-scale strips of the busiest windows of recordings named by their "
+                                             "manifest id. The file and its number of passes come from the manifest.")
+    ap.add_argument("ids", nargs="+", metavar="ID", help="ids from the first column of the manifest")
+    ap.add_argument("--manifest", default="manifest.csv", help="the table of facts (default manifest.csv)")
+    ap.add_argument("--out", default="results", help="root results folder; pictures go to <out>/<id>/strips/ "
+                                                     "(default results)")
+    ap.add_argument("--window-s", type=float, default=60.0, help="seconds shown in every panel (default 60)")
+    ap.add_argument("--count", type=int, default=4, help="busiest windows per picture (default 4)")
+    ap.add_argument("--ymax", type=float, default=2500.0, help="top of the y axis in every panel (default 2500)")
+    ap.add_argument("--threshold", type=float, default=85.0)
+    ap.add_argument("--cache-dir", default="cache")
+    a = ap.parse_args(argv)
+    try:
+        m = read_manifest(a.manifest, a.cache_dir)
+    except FileNotFoundError:
+        print(f"No manifest at \"{a.manifest}\".", file=sys.stderr)
+        return 2
+    except ManifestError as e:
+        print(e, file=sys.stderr)
+        return 2
+    rows = {x.lower(): r for x, r in zip(m["id"], m.itertuples())}
+    unknown = [x for x in a.ids if x.lower() not in rows]
+    if unknown:
+        print("Unknown id(s): " + ", ".join(f"\"{x}\"" for x in unknown) + f". The ids are in the first column of "
+              f"\"{a.manifest}\".", file=sys.stderr)
+        return 2
+    failed = 0
+    for x in a.ids:
+        r = rows[x.lower()]
+        out_dir = os.path.join(a.out, r.id, "strips")
+        print(f"\"{r.id}\": \"{r.path}\", {r.passes} pass(es) from the manifest")
+        try:
+            paths = make_strips(r.full_path, out_dir, a.window_s, a.count, int(r.passes), a.ymax, a.threshold,
+                                a.cache_dir, name=r.id)
+        except RecordingError as e:
+            print(f"  stopped: {e}")
+            paths = []
+        if not paths:
+            failed += 1
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Run everything from the manifest: analyse, check and calibrate, with one command.
 
     python -m suctionpeaks run [--manifest manifest.csv] [--threshold 85] [--out results] [--only ID ...] [--force]
+                               [--pictures]
 
 Every fact (material, concentration, amount, number of passes, which recordings belong to one sample, where the facts
 come from) is taken from manifest.csv. No file name is read for facts.
@@ -13,10 +14,16 @@ come from) is taken from manifest.csv. No file name is read for facts.
   3. The trust checks (suctionpeaks.checks) run on the results; the lines also go to <out>/check_report.txt.
   4. Every group (material, concentration) with at least 2 samples and 2 different amounts is calibrated with
      samples.evaluate_material. A group is calibrated only when every one of its rows has a peaks table; otherwise
-     it is listed with the reason. Results go to <out>/calibration/<material>_<concentration>/.
-  5. A plain summary ends the run.
+     it is listed with the reason. Results go to <out>/calibration/<material>_<concentration>/. The group report
+     marks with * a sample whose cross-check estimates disagree with the clusters estimate (information only).
+  5. Every sample whose rows have no amount is estimated with the calibration of its group (suctionpeaks.estimate);
+     the RESULT blocks and a report go to <out>/estimates/. A sample without a calibrated group gets a plain reason.
+  6. With --pictures: equal-scale pictures (suctionpeaks.strips) of every analysed or up-to-date recording that is
+     not a reference, in <out>/<id>/strips/. This runs the detection again, so it takes extra time.
+  7. A plain summary ends the run.
 
 Exit code: 0 when everything worked, 1 when a recording failed or a check says FAIL, 2 for a manifest problem.
+Estimates and pictures never change the exit code.
 """
 from __future__ import annotations
 
@@ -40,6 +47,8 @@ PHANTOM = "phantom"             # the material whose line is shown next to the o
 UNCONFIRMED_WARNING = ("The amounts and the concentration of this group are not confirmed. "
                        "They come from file names only.")
 CALIBRATION_FILES = ("report.html", "estimate.png", "estimates.csv", "by_sample.csv", "summary.csv", "calibration.json")
+AGREE_FACTOR = 3.0              # methods-agree note: a cross-check differs from the clusters estimate by more than
+AGREE_MIN_FRACTION = 0.15       # 3 x the typical error and by more than 15 percent of the amount
 
 
 # ------------------------------------------------------------------ small helpers
@@ -227,6 +236,23 @@ def error_sentence(name: str, g: pd.DataFrame, res: pd.DataFrame, accuracy: dict
     return text
 
 
+def methods_disagree(by_sample: pd.DataFrame, typical_error: float) -> list:
+    """Samples whose cross-check estimates (heights, heights/delay) differ from the clusters estimate by more than
+    AGREE_FACTOR x the typical error and more than AGREE_MIN_FRACTION of the true amount. Information only."""
+    out = []
+    for _, r in by_sample.iterrows():
+        diff = max(abs(r["loo_sumh_clu"] - r["loo_n_clu"]), abs(r["loo_h_over_delay"] - r["loo_n_clu"]))
+        if diff > AGREE_FACTOR * typical_error and diff > AGREE_MIN_FRACTION * r["true"]:
+            out.append(str(r["sample"]))
+    return out
+
+
+def disagree_sentence(samples: list, typical_error: float, unit: str) -> str:
+    return (f"* The three methods disagree for: {', '.join(samples)}. For these samples a cross-check estimate differs "
+            f"from the clusters estimate by more than {AGREE_FACTOR:g} times the typical error "
+            f"({fmt(typical_error, unit)}) and by more than {AGREE_MIN_FRACTION * 100:.0f} percent of the amount.")
+
+
 def write_group_report(path: str, name: str, material: str, unit: str, g: pd.DataFrame, res: pd.DataFrame,
                        by_sample: pd.DataFrame, calib: dict, accuracy: dict, gap_ms: float, threshold: float,
                        figure: str, sources: list, notes: list, phantom_name: str | None, manifest_path: str) -> None:
@@ -263,8 +289,11 @@ def write_group_report(path: str, name: str, material: str, unit: str, g: pd.Dat
               "If a sample has several recordings or passes, their estimates are averaged."]
     headers = ["Sample", f"True amount ({unit})", "Estimated, clusters", "Difference", "Cross-check: heights",
                "Cross-check: heights and delay"]
-    rows = [[r["sample"], f"{r['true']:g}", f"{r['loo_n_clu']:.2f}", f"{r['loo_n_clu'] - r['true']:+.2f}",
-             f"{r['loo_sumh_clu']:.2f}", f"{r['loo_h_over_delay']:.2f}"] for _, r in by_sample.iterrows()]
+    disagree = methods_disagree(by_sample, e["loo_sample_rmse_per_sample"])
+    rows = [[str(r["sample"]) + (" *" if str(r["sample"]) in disagree else ""), f"{r['true']:g}", f"{r['loo_n_clu']:.2f}",
+             f"{r['loo_n_clu'] - r['true']:+.2f}", f"{r['loo_sumh_clu']:.2f}", f"{r['loo_h_over_delay']:.2f}"]
+            for _, r in by_sample.iterrows()]
+    table_note = disagree_sentence(disagree, e["loo_sample_rmse_per_sample"], unit) if disagree else ""
     warnings = []
     if not facts_confirmed(sources):
         warnings.append(UNCONFIRMED_WARNING)
@@ -286,7 +315,7 @@ def write_group_report(path: str, name: str, material: str, unit: str, g: pd.Dat
                  f"Settings: threshold {threshold:g}, merge gap {gap_ms:g} ms. Manifest: {manifest_path}. "
                  f"Recordings: {', '.join(res['file'].unique())}.",
                  "Large markers: the mean for one sample; small markers: each recording or pass. Every point was "
-                 "estimated without its own sample in the calibration.")
+                 "estimated without its own sample in the calibration.", table_note=table_note)
 
 
 def calibration_groups(m: pd.DataFrame) -> list:
@@ -297,9 +326,9 @@ def calibration_groups(m: pd.DataFrame) -> list:
 
 
 def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path: str,
-                     gap_ms: float = DEFAULT_GAP_MS) -> tuple[list, list]:
-    """Calibrate every group that qualifies. Returns (done, skipped):
-    done = [dict(name, folder, sentence, confirmed, ...)], skipped = [(name, reason)]."""
+                     gap_ms: float = DEFAULT_GAP_MS, only=None) -> tuple[list, list]:
+    """Calibrate every group that qualifies (with only: just the groups whose (material, concentration) is in it).
+    Returns (done, skipped): done = [dict(name, folder, sentence, confirmed, ...)], skipped = [(name, reason)]."""
     peaks = {}
     for r in m.itertuples():
         p = os.path.join(results_folder(out, r.id, threshold), f"{r.id}_peaks.csv")
@@ -311,6 +340,8 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
     manifest_name = os.path.basename(manifest_path)
     done, skipped, lines = [], [], {}
     for (material, conc), g in calibration_groups(m):
+        if only is not None and (material, conc) not in only:
+            continue
         name = group_name(material, conc)
         reason = why_not_calibrated(g, peaks)
         if reason:
@@ -365,8 +396,39 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
             report = None
         sentence = error_sentence(name, g, res, accuracy, unit) + ("" if confirmed else " (facts unconfirmed)")
         print(sentence)
+        disagree = methods_disagree(by_sample, accuracy["n_clu"]["loo_sample_rmse_per_sample"])
+        if disagree:
+            print("Note: " + disagree_sentence(disagree, accuracy["n_clu"]["loo_sample_rmse_per_sample"], unit)[2:])
         done.append(dict(name=name, folder=folder, report=report, sentence=sentence, confirmed=confirmed))
     return done, skipped
+
+
+# ------------------------------------------------------------------ 6. pictures
+def make_pictures(m: pd.DataFrame, rows: list, out: str, threshold: float, cache_dir: str) -> tuple[int, int, float]:
+    """Equal-scale pictures of every analysed or up-to-date recording that is not a reference.
+    Returns (pictures, recordings, seconds). A failure is printed and the others go on."""
+    from .strips import make_strips
+
+    status = {r["id"]: r["status"] for r in rows}
+    t0, n_pic, n_rec = time.perf_counter(), 0, 0
+    for r in m.itertuples():
+        if r.role == REFERENCE or status.get(r.id) not in ("analysed", "up to date"):
+            continue
+        folder = os.path.join(out, r.id, "strips")
+        notes = []
+        try:
+            paths = make_strips(r.full_path, folder, passes=int(r.passes), threshold=threshold, cache_dir=cache_dir,
+                                name=r.id, log=lambda msg, _n=notes: _n.append(str(msg)))
+        except Exception as e:                  # pictures are a convenience; never stop the run because of them
+            print(f"  \"{r.id}\": no pictures ({type(e).__name__}: {e})")
+            continue
+        n_pic += len(paths)
+        n_rec += 1 if paths else 0
+        print(f"  \"{r.id}\": {len(paths)} picture(s) in \"{folder}\"")
+        for n in notes:
+            if n.startswith("Note") or n.startswith("No valid"):
+                print("        " + n)
+    return n_pic, n_rec, time.perf_counter() - t0
 
 
 # ------------------------------------------------------------------ command line
@@ -380,6 +442,9 @@ def main(argv=None) -> int:
                     help="analyse only these ids (the first column of the manifest); checks and calibration still "
                          "use every row that has results")
     ap.add_argument("--force", action="store_true", help="analyse again even when the results are up to date")
+    ap.add_argument("--pictures", action="store_true",
+                    help="also make equal-scale pictures of the analysed recordings in <out>/<id>/strips/ (off by "
+                         "default; runs the detection again, about 1 to 2 minutes for all our recordings)")
     ap.add_argument("--cache-dir", default="cache", help="folder of the converted recordings (default cache)")
     a = ap.parse_args(argv)
     t_start = time.perf_counter()
@@ -418,6 +483,10 @@ def main(argv=None) -> int:
     rows = analyse_rows(m, a.out, a.threshold, a.cache_dir, a.only, a.force)
     count = {s: sum(1 for r in rows if r["status"] == s)
              for s in ("analysed", "up to date", "reference", "not selected", "failed")}
+    pictures = None
+    if a.pictures:
+        print("\nPictures (equal-scale strips)")
+        pictures = make_pictures(m, rows, a.out, a.threshold, a.cache_dir)
 
     # 3. checks
     header = f"Checks of \"{a.manifest}\" against \"{a.out}\" at threshold {a.threshold:g}"
@@ -432,7 +501,22 @@ def main(argv=None) -> int:
     # 4. calibration
     done, skipped = calibrate_groups(m, a.out, a.threshold, a.manifest)
 
-    # 5. summary
+    # 5. estimates
+    est_done, est_missing, est_report = [], [], None
+    to_estimate = list(dict.fromkeys(m.loc[m["role"] == "estimate", "sample"]))
+    if to_estimate:
+        from . import estimate as E
+        from .checks import load_peaks
+
+        print(f"\nEstimates of {len(to_estimate)} sample(s) without a known amount")
+        calibrations = {d["name"]: E.read_calibration(d["folder"]) for d in done}
+        peaks, _ = load_peaks(m, a.out, a.threshold)
+        est_done, est_missing = E.estimate_samples(m, to_estimate, peaks, calibrations, [d["name"] for d in done],
+                                                   dict(skipped))
+        E.print_results(est_done, est_missing)
+        est_report = E.write_outputs(a.out, est_done, est_missing)
+
+    # 7. summary
     n = {s: sum(1 for x in lines if x.status == s) for s in ("OK", "WARN", "FAIL")}
     parts = [f"{count['analysed']} analysed", f"{count['up to date']} up to date",
              f"{count['reference']} reference not analysed"]
@@ -455,11 +539,21 @@ def main(argv=None) -> int:
         print("  Not calibrated:")
         for name, reason in skipped:
             print(f"    {name}: {reason}")
-    if any(d["report"] for d in done):
+    if est_done:
+        print("  Estimated:")
+        for r in est_done:
+            print("    " + r["line"])
+    if est_missing:
+        print("  Not estimated:")
+        for sample, reason in est_missing:
+            print(f"    {sample}: {reason}")
+    if pictures is not None:
+        print(f"  Pictures: {pictures[0]} pictures of {pictures[1]} recordings in {pictures[2]:.1f} s")
+    reports = [d["report"] for d in done if d["report"]] + ([est_report] if est_report else [])
+    if reports:
         print("  Open the reports:")
-        for d in done:
-            if d["report"]:
-                print(f"    \"{d['report']}\"")
+        for report in reports:
+            print(f"    \"{report}\"")
     print(f"  Done in {time.perf_counter() - t_start:.1f} s.")
     print(bar)
     return 1 if count["failed"] or n["FAIL"] else 0

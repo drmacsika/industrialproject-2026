@@ -5,8 +5,8 @@ import os
 import tempfile
 import unittest
 
-from suctionpeaks.manifest import (COLUMNS, NO_SOURCE, REFERENCE, UNCONFIRMED, ManifestError, draft_manifest, main,
-                                   read_manifest)
+from suctionpeaks.manifest import (ADDED_SOURCE, COLUMNS, NO_SOURCE, REFERENCE, UNCONFIRMED, ManifestError, add_rows,
+                                   draft_manifest, main, read_manifest)
 
 CSV = "adc1,adc2\n" + "500,600\n" * 30
 HEADER = ",".join(COLUMNS)
@@ -204,6 +204,145 @@ class DraftTest(unittest.TestCase):
         self.assertIn("high_2gr_2", ids)
         self.assertEqual(len(ids), len(set(ids)))
         self.assertTrue(any("high_2gr_2" in n for n in d.notes))
+
+
+class AddTest(Project):
+    """manifest add: rows are appended, the existing rows stay byte for byte."""
+
+    ROWS = ["a,data/a.csv,tumour,high,1,g,1,s1,lab sheet,\"note, with a comma\""]
+
+    def setUp(self):
+        super().setUp()
+        self.path = self.manifest(*self.ROWS)
+        with open(self.path, "rb") as f:
+            self.before = f.read()
+
+    def p(self, rel):
+        return os.path.join(self.root, rel)
+
+    def data(self):
+        with open(self.path, "rb") as f:
+            return f.read()
+
+    def refused(self, *args, **kw):
+        with self.assertRaises(ManifestError) as cm:
+            add_rows(self.path, *args, **kw)
+        self.assertEqual(self.data(), self.before)                    # nothing written
+        self.assertEqual([n for n in os.listdir(self.root) if n.endswith(".tmp")], [])
+        return "\n".join(cm.exception.problems)
+
+    def test_appends_a_row_with_the_defaults(self):
+        added = add_rows(self.path, [self.p("data/b.csv")], "tumour", "high")
+        after = self.data()
+        self.assertTrue(after.startswith(self.before))
+        self.assertEqual(after[len(self.before):],
+                         f"b,data/b.csv,tumour,high,,,1,b,{ADDED_SOURCE},\n".encode())
+        self.assertEqual(list(added["id"]), ["b"])
+        self.assertEqual(list(added["role"]), ["estimate"])
+        self.assertEqual(int(added["row"].iloc[0]), 3)
+        m = read_manifest(self.path)
+        self.assertEqual(list(m["id"]), ["a", "b"])
+
+    def test_several_files_share_one_sample_and_keep_the_facts(self):
+        add_rows(self.path, [self.p("data/b.csv"), self.p("data/c")], "tumour", "high", amount="2", unit="g", passes="2",
+                 sample="s2", source="weighed", notes="two recordings")
+        m = read_manifest(self.path)
+        new = m[m["id"].isin(["b", "c"])]
+        self.assertEqual(list(new["sample"]), ["s2", "s2"])
+        self.assertEqual(list(new["path"]), ["data/b.csv", "data/c"])
+        self.assertEqual(list(new["passes"]), [2, 2])
+        self.assertEqual(list(new["amount"]), [2.0, 2.0])
+        self.assertEqual(list(new["source"]), ["weighed", "weighed"])
+
+    def test_own_id(self):
+        add_rows(self.path, [self.p("data/b.csv")], "tumour", rid="new_tumour")
+        self.assertIn("new_tumour", list(read_manifest(self.path)["id"]))
+
+    def test_duplicate_ids_are_refused(self):
+        text = self.refused([self.p("data/a.csv")], "tumour", "high")
+        self.assertIn('the id "a" is used already', text)
+        text = self.refused([self.p("data/b.csv")], "tumour", "high", rid="A")       # case does not matter
+        self.assertIn('the id "A" is used already', text)
+        self.put("other/b.csv", CSV)
+        text = self.refused([self.p("data/b.csv"), self.p("other/b.csv")], "tumour", "high")
+        self.assertIn('the id "b" is used already', text)
+
+    def test_a_file_that_is_not_a_recording_is_refused(self):
+        text = self.refused([self.p("data/notes.txt")], "tumour", "high")
+        self.assertIn("does not look like a recording", text)
+        text = self.refused([self.p("data/missing.csv")], "tumour", "high")
+        self.assertIn("does not exist", text)
+
+    def test_bad_options_are_refused(self):
+        self.assertIn("--amount needs --unit", self.refused([self.p("data/b.csv")], "tumour", amount="2"))
+        self.assertIn("is not a number", self.refused([self.p("data/b.csv")], "tumour", amount="x", unit="g"))
+        self.assertIn("--id can only be used with one file",
+                      self.refused([self.p("data/b.csv"), self.p("data/c")], "tumour", rid="x"))
+        self.assertIn("is not a whole number", self.refused([self.p("data/b.csv")], "tumour", passes="two"))
+
+    def test_an_invalid_result_puts_the_original_file_back(self):
+        # tumour uses g; a tumour row in ml makes the whole manifest invalid only once it is written
+        text = self.refused([self.p("data/b.csv")], "tumour", "high", amount="1", unit="ml")
+        self.assertIn("the original file was put back", text)
+        self.assertIn('material "tumour" has more than one unit', text)
+
+    def test_existing_rows_stay_byte_for_byte_in_every_style(self):
+        quoted = ",".join(f'"{c}"' for c in COLUMNS)
+        styles = {
+            "crlf, all quoted, BOM, no final line end": b"\xef\xbb\xbf" + quoted.encode() + b'\r\n"a","data/a.csv",'
+            b'"tumour","high","1","g","1","s1","lab sheet","x, y"',
+            "lf, minimal quoting": (HEADER + "\n" + self.ROWS[0] + "\n").encode(),
+            "crlf, minimal quoting": (HEADER + "\r\n" + self.ROWS[0] + "\r\n").encode(),
+        }
+        for name, original in styles.items():
+            with self.subTest(name):
+                with open(self.path, "wb") as f:
+                    f.write(original)
+                add_rows(self.path, [self.p("data/b.csv")], "tumour", "high", notes="a, b")
+                after = self.data()
+                self.assertTrue(after.startswith(original))
+                rest = after[len(original):]
+                crlf = b"\r\n" in original
+                ending = b"\r\n" if crlf else b"\n"
+                if not original.endswith(b"\n"):
+                    self.assertTrue(rest.startswith(ending))
+                    rest = rest[len(ending):]
+                self.assertTrue(rest.endswith(ending))
+                self.assertEqual(rest.count(b"\n"), 1)
+                if original.startswith(b"\xef\xbb\xbf"):
+                    self.assertTrue(rest.startswith(b'"b","data/b.csv","tumour"'))
+                else:
+                    self.assertTrue(rest.startswith(b'b,data/b.csv,tumour,high,,,1,b,'))
+                    self.assertIn(b'"a, b"', rest)
+                self.assertEqual(list(read_manifest(self.path)["id"]), ["a", "b"])
+
+    def test_command(self):
+        code, out = self.run_main("add", self.p("data/b.csv"), "--material", "tumour", "--concentration", "high",
+                                  "--manifest", self.path)
+        self.assertEqual(code, 0, out)
+        self.assertIn('Added 1 row(s)', out)
+        self.assertIn('row 3: id "b", path "data/b.csv", tumour/high, amount blank (to estimate)', out)
+        self.assertIn("Next: python -m suctionpeaks run", out)
+        before = self.data()
+        code, out = self.run_main("add", self.p("data/b.csv"), "--material", "tumour", "--manifest", self.path)
+        self.assertEqual(code, 1)
+        self.assertIn("Nothing was added.", out)
+        self.assertEqual(self.data(), before)
+
+    def test_reachable_from_the_main_command(self):
+        from suctionpeaks import cli
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(["manifest", "add", self.p("data/b.csv"), "--material", "tumour", "--manifest", self.path])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("b", list(read_manifest(self.path)["id"]))
+
+    def run_main(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(list(argv))
+        return code, out.getvalue()
 
 
 if __name__ == "__main__":

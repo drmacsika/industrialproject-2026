@@ -23,15 +23,21 @@ except material "reference". Row numbers in the messages are the line numbers of
 Commands:
     python -m suctionpeaks.manifest draft --data data --data tumour_data
     python -m suctionpeaks.manifest validate [--manifest manifest.csv]
+    python -m suctionpeaks.manifest add PATH [PATH ...] --material M [--concentration C] [--amount A --unit U]
+        [--passes N] [--sample S] [--source TEXT] [--notes TEXT] [--id ID] [--manifest manifest.csv]
+
+"add" appends one row per file and never changes the rows that are there (they stay byte for byte).
 """
 from __future__ import annotations
 
 import argparse
 import csv
+import io
 import math
 import os
 import re
 import sys
+import tempfile
 from collections import defaultdict
 from dataclasses import dataclass, field
 
@@ -44,6 +50,7 @@ COLUMNS = ["id", "path", "material", "concentration", "amount", "unit", "passes"
 REFERENCE = "reference"
 UNCONFIRMED = "file name (unconfirmed)"
 NO_SOURCE = "none"
+ADDED_SOURCE = "entered by user (unconfirmed)"
 RECORDING_KINDS = ("csv", "csv-no-header", "cache")
 DRAFT_KINDS = ("csv", "csv-no-header")
 TUMOUR_NAME = re.compile(r"^high_(\d+(?:\.\d+)?)gr(?:_(\d+))?(_resuc)?$", re.I)
@@ -239,6 +246,109 @@ def draft_manifest(data_dirs, root: str = ".") -> Draft:
     return d
 
 
+# ------------------------------------------------------------------ add
+def _write_atomic(path: str, data: bytes) -> None:
+    """Write the whole file at once: a temporary file in the same folder, then a rename over the old one."""
+    folder = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".manifest-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        try:
+            os.chmod(tmp, os.stat(path).st_mode & 0o777)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)                                  # our own temporary file, never a project file
+        raise
+
+
+def file_style(data: bytes):
+    """(line ending, csv quoting) of a manifest file: \\r\\n when the file uses it, and quotes around every field
+    when the header is quoted."""
+    text = data.decode("utf-8-sig")
+    ending = "\r\n" if "\r\n" in text else "\n"
+    quoting = csv.QUOTE_ALL if text.startswith('"') else csv.QUOTE_MINIMAL
+    return ending, quoting
+
+
+def add_rows(manifest_path: str, paths, material: str, concentration: str = "", amount: str = "", unit: str = "",
+             passes: str = "", sample: str = "", source: str = "", notes: str = "", rid: str = "",
+             cache_dir: str | None = None) -> pd.DataFrame:
+    """Append one row per file to the manifest; the existing rows are not changed (they stay byte for byte).
+
+    Refuses (ManifestError, file untouched) a file that does not exist or is not a recording, an id that is used
+    already (upper and lower case count as the same), --id with several files, and an amount without a unit. After
+    writing, the whole manifest is checked; if that fails, the original file is put back and ManifestError is raised.
+    Returns the added rows as read back by read_manifest."""
+    root = os.path.dirname(os.path.abspath(manifest_path))
+    cache_dir = cache_dir or os.path.join(root, "cache")
+    with open(manifest_path, "rb") as f:
+        original = f.read()
+    existing = read_manifest(manifest_path, cache_dir)            # a manifest with problems is refused here
+    problems = []
+    material, concentration, unit = material.strip(), concentration.strip(), unit.strip()
+    amount, passes, sample, rid = amount.strip(), passes.strip(), sample.strip(), rid.strip()
+    if not material:
+        problems.append("--material is empty")
+    if rid and len(paths) > 1:
+        problems.append("--id can only be used with one file (each row needs its own id)")
+    if amount:
+        try:
+            if not math.isfinite(float(amount)):
+                raise ValueError
+        except ValueError:
+            problems.append(f"--amount \"{amount}\" is not a number")
+        if not unit:
+            problems.append("--amount needs --unit (for example g or ml)")
+    if passes:
+        try:
+            if int(passes) < 1:
+                problems.append(f"--passes is {passes}; it must be 1 or more")
+        except ValueError:
+            problems.append(f"--passes \"{passes}\" is not a whole number")
+    used = {i.lower() for i in existing["id"]}
+    rows = []
+    for p in paths:
+        rel = os.path.relpath(os.path.abspath(p), root).replace(os.sep, "/")
+        new_id = rid or strip_ending(os.path.basename(p))
+        if not os.path.isfile(p):
+            problems.append(f"\"{p}\" is not a file" if os.path.exists(p) else f"\"{p}\" does not exist")
+        else:
+            kind, detail = sniff_recording(p, cache_dir)
+            if kind not in RECORDING_KINDS:
+                problems.append(f"\"{p}\" does not look like a recording: {detail}")
+        if new_id.lower() in used:
+            problems.append(f"the id \"{new_id}\" is used already (ids must be unique; upper and lower case count as "
+                            "the same). Give another one with --id")
+        used.add(new_id.lower())
+        rows.append(dict(id=new_id, path=rel, material=material, concentration=concentration, amount=amount, unit=unit,
+                         passes=passes or "1", sample=sample or new_id, source=source.strip() or ADDED_SOURCE,
+                         notes=notes.strip()))
+    if problems:
+        raise ManifestError(manifest_path, problems)
+
+    ending, quoting = file_style(original)
+    header = next(csv.reader(io.StringIO(original.decode("utf-8-sig"))))
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator=ending, quoting=quoting)
+    for r in rows:
+        w.writerow([r.get((h or "").strip().lower(), "") for h in header])
+    head = original if original.endswith((b"\n", b"\r")) else original + ending.encode("ascii")
+    _write_atomic(manifest_path, head + buf.getvalue().encode("utf-8"))
+    try:
+        m = read_manifest(manifest_path, cache_dir)
+    except Exception as e:
+        _write_atomic(manifest_path, original)
+        why = e.problems if isinstance(e, ManifestError) else [f"{type(e).__name__}: {e}"]
+        raise ManifestError(manifest_path, ["with the new rows the manifest is not valid, so the original file was "
+                                            "put back:"] + why) from e
+    ids = {r["id"].lower() for r in rows}
+    return m[m["id"].str.lower().isin(ids)]
+
+
 # ------------------------------------------------------------------ command line
 def _print_draft(d: Draft, root: str) -> None:
     named = sum(1 for r in d.rows if r["source"] == UNCONFIRMED)
@@ -268,16 +378,50 @@ def _print_valid(m: pd.DataFrame, path: str) -> None:
         print(f"  {group_name(material, conc)}: {roles}; {g['sample'].nunique()} samples{amt}")
 
 
+def _add(a) -> int:
+    try:
+        added = add_rows(a.manifest, a.paths, a.material, a.concentration, a.amount, a.unit, a.passes, a.sample,
+                         a.source, a.notes, a.rid)
+    except FileNotFoundError:
+        print(f"No manifest at \"{a.manifest}\". Make one with: python -m suctionpeaks manifest draft --data FOLDER")
+        return 2
+    except ManifestError as e:
+        print(e)
+        print("Nothing was added.")
+        return 1
+    print(f"Added {len(added)} row(s) to \"{a.manifest}\":")
+    for r in added.itertuples():
+        amount = "blank (to estimate)" if math.isnan(r.amount) else f"{r.amount:g} {r.unit}".rstrip()
+        print(f"  row {r.row}: id \"{r.id}\", path \"{r.path}\", {group_name(r.material, r.concentration)}, "
+              f"amount {amount}, passes {r.passes}, sample \"{r.sample}\", source \"{r.source}\"")
+    print("Check the facts (above all the source) in the manifest. Next: python -m suctionpeaks run")
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m suctionpeaks.manifest",
-                                 description="Write a draft manifest from the data folders, or check a manifest.")
+                                 description="Write a draft manifest from the data folders, check a manifest, or add rows to it.")
     sub = ap.add_subparsers(dest="command", required=True)
     dr = sub.add_parser("draft", help="scan data folders and write manifest.csv (or manifest.draft.csv if it exists)")
     dr.add_argument("--data", action="append", required=True, help="data folder; repeat for several folders")
     dr.add_argument("--root", default=".", help="project root, where the manifest is written (default: here)")
     va = sub.add_parser("validate", help="check a manifest")
     va.add_argument("--manifest", default="manifest.csv")
+    ad = sub.add_parser("add", help="append rows for new recordings to the manifest (existing rows are not changed)")
+    ad.add_argument("paths", nargs="+", metavar="PATH", help="the recording files (any name or ending)")
+    ad.add_argument("--material", required=True, help="for example tumour or phantom")
+    ad.add_argument("--concentration", default="", help="for example high or middle")
+    ad.add_argument("--amount", default="", help="the known amount; leave it out for a recording to estimate")
+    ad.add_argument("--unit", default="", help="g or ml (needed with --amount)")
+    ad.add_argument("--passes", default="", help="suction passes in each file (default 1)")
+    ad.add_argument("--sample", default="", help="the physical sample of all these files (default: each file's id)")
+    ad.add_argument("--source", default="", help=f"where the facts come from (default \"{ADDED_SOURCE}\")")
+    ad.add_argument("--notes", default="", help="free text")
+    ad.add_argument("--id", default="", dest="rid", help="the id (one file only; default: the file name without ending)")
+    ad.add_argument("--manifest", default="manifest.csv")
     a = ap.parse_args(argv)
+    if a.command == "add":
+        return _add(a)
     if a.command == "draft":
         missing = [d for d in a.data if not os.path.isdir(d)]
         if missing:

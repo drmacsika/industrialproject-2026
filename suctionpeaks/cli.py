@@ -92,10 +92,13 @@ def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir
 
 
 # commands that live in their own module; "python -m suctionpeaks NAME ..." hands the rest of the line to them
+# NAME: (module, help[, function; default main])
 DELEGATED = {
-    "run": ("run", "analyse, check and calibrate everything listed in manifest.csv"),
-    "manifest": ("manifest", "write a draft manifest or check one (same as python -m suctionpeaks.manifest)"),
+    "run": ("run", "analyse, check, calibrate and estimate everything listed in manifest.csv"),
+    "manifest": ("manifest", "write a draft manifest, check one or add rows (same as python -m suctionpeaks.manifest)"),
     "checks": ("checks", "check the manifest against the analyze results (same as python -m suctionpeaks.checks)"),
+    "estimate": ("estimate", "estimate the amount of samples listed in manifest.csv, by their id"),
+    "strips": ("strips", "equal-scale pictures of recordings named by their manifest id", "main_by_id"),
 }
 
 
@@ -104,13 +107,14 @@ def main(argv=None) -> int:
     if argv and argv[0] in DELEGATED:
         import importlib
 
-        module = importlib.import_module(f".{DELEGATED[argv[0]][0]}", __package__)
-        return module.main(argv[1:])
+        entry = DELEGATED[argv[0]]
+        module = importlib.import_module(f".{entry[0]}", __package__)
+        return getattr(module, entry[2] if len(entry) > 2 else "main")(argv[1:])
 
     ap = argparse.ArgumentParser(prog="suctionpeaks", description="Peak detection for two-channel suction recordings.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, (_, help_) in DELEGATED.items():
-        sub.add_parser(name, help=help_ + f"; see python -m suctionpeaks {name} -h", add_help=False)
+    for name, entry in DELEGATED.items():
+        sub.add_parser(name, help=entry[1] + f"; see python -m suctionpeaks {name} -h", add_help=False)
 
     c = sub.add_parser("convert", help="convert a CSV to the fast binary cache (one time)")
     c.add_argument("file")

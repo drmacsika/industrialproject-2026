@@ -20,16 +20,26 @@ What it does
            and tumour/high slopes and errors as above (the reference recording is analysed with --only);
        (b) a second run finds every recording up to date and takes under 15 seconds;
        (c) a copy of the manifest with an inconsistent amount within one sample stops run with the plain message.
+  6. Estimates and manifest add, into the temporary folder:
+       (a) hold-out: a copy of the manifest where high_2gr and high_2gr_resuc have no amount (sample "unknown2") and
+           one extra row with material tumour and concentration middle. run calibrates tumour/high on the other 8
+           recordings and estimates unknown2 (estimate, cross-checks, typical error, level ratio); the tumour/middle
+           row gets the plain reason and no estimate;
+       (b) the estimate command gives the same estimate for high_2gr on that copy, and for high_3gr on the real
+           manifest (a known amount) it prints the known amount, the estimate and the difference;
+       (c) manifest add on a byte copy of manifest.csv keeps every existing byte and adds exactly one line, and the
+           result is valid; manifest.csv itself is not changed by this check.
 It prints one PASS or FAIL line per check and exits with 1 if any check fails (0 if all pass).
 Nothing is written to results/. The cache in cache/ is only read (as long as the recordings are unchanged); the very
 first run after the file-opener change adds a few fields to each meta.json there, and nothing else.
 
-Tolerances: counts must be exact, slopes within 0.1 percent, errors within 0.01.
+Tolerances: counts must be exact, slopes within 0.1 percent, errors, estimates and level ratios within 0.01.
 The expected numbers below are the reference results at threshold 85 (November 2026).
 """
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import os
 import subprocess
@@ -81,6 +91,16 @@ SAMPLES_TABLE = "tumour_samples.csv"
 MANIFEST = "manifest.csv"
 SECOND_RUN_MAX_S = 15.0
 BAD_SAMPLE = ("high_1gr_1_resuc", "2", "1gr_1")   # (id, wrong amount, its sample) for the inconsistent manifest copy
+# 6. hold-out: these rows lose their amount and become one sample to estimate
+HOLDOUT_IDS = ("high_2gr", "high_2gr_resuc")
+HOLDOUT_SAMPLE = "unknown2"
+HOLDOUT_RECORDINGS = 8                              # tumour/high is calibrated on the other 8 recordings (4 samples)
+HOLDOUT_SLOPE = 67.42                               # clusters per g of that line
+HOLDOUT_EXPECTED = {"estimate_clusters": 2.017, "estimate_heights": 2.313, "estimate_heights_delay": 2.271,
+                    "typical_error": 0.251, "level_ratio": 1.014}
+NO_GROUP_ID = "golden_tumour_middle"                # a row in a group without a calibration
+NO_GROUP_TEXT = ("no calibration for tumour/middle; calibrated groups: phantom/high, phantom/middle, tumour/high")
+KNOWN_ID, KNOWN_SAMPLE, KNOWN_ESTIMATE = "high_3gr", "3gr", 2.879   # estimate command on a row with a known amount
 
 
 class Checks:
@@ -337,12 +357,114 @@ def run_command_checks(checks: Checks, tmp: str) -> None:
                "no out folder" if not os.path.exists(bad_out) else "out folder created")
 
 
+def read_csv_rows(path: str) -> list:
+    try:
+        with open(path, newline="", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+    except OSError:
+        return []
+
+
+def estimate_checks(checks: Checks, tmp: str) -> None:
+    """6. Estimates (hold-out and a group without calibration), the estimate command, and manifest add."""
+    import shutil
+
+    run_out = os.path.join(tmp, "run")
+    out = os.path.join(tmp, "run_holdout")
+    os.makedirs(out)
+    if os.path.isdir(run_out):                       # the analysed tables of step 5: nothing is analysed twice
+        for name in os.listdir(run_out):
+            if name != "calibration" and os.path.isdir(os.path.join(run_out, name)):
+                shutil.copytree(os.path.join(run_out, name), os.path.join(out, name))
+    with open(os.path.join(ROOT, MANIFEST), newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        fields, rows = reader.fieldnames, list(reader)
+    by_id = {r["id"]: r for r in rows}
+    for r in rows:
+        r["path"] = os.path.join(ROOT, r["path"])           # the copy lives elsewhere: absolute paths
+        if r["id"] in HOLDOUT_IDS:
+            r["amount"], r["sample"] = "", HOLDOUT_SAMPLE
+    rows.append(dict(by_id[HOLDOUT_IDS[0]], id=NO_GROUP_ID, concentration="middle", amount="", sample=NO_GROUP_ID,
+                     source="entered by user (unconfirmed)", notes=""))
+    holdout = os.path.join(tmp, "manifest_holdout.csv")
+    with open(holdout, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+    # (a) hold-out run
+    t = ["--threshold", str(THRESHOLD), "--out", out, "--manifest", holdout]
+    code, text = run(["-m", "suctionpeaks", "run", *t])
+    checks.count("holdout run: exit code", 0, code)
+    try:
+        with open(os.path.join(out, "calibration", "tumour_high", "calibration.json")) as f:
+            cal = json.load(f)
+        n_rec, slope = len(cal["recordings"]), float(cal["calibration"]["n_clu"]["k_per_unit"])
+    except Exception:
+        n_rec, slope = None, None
+    checks.count("holdout run: tumour/high calibrated on", HOLDOUT_RECORDINGS, n_rec)
+    checks.slope("holdout run: tumour/high slope per g, clusters", HOLDOUT_SLOPE, slope)
+    est = {r["sample"]: r for r in read_csv_rows(os.path.join(out, "estimates", "estimates.csv"))}
+    row = est.get(HOLDOUT_SAMPLE, {})
+    for key, expected in HOLDOUT_EXPECTED.items():
+        value = float(row[key]) if key in row else None
+        checks.error(f"holdout {HOLDOUT_SAMPLE}: {key}", expected, value)
+    checks.add(row.get("inside_range") == "True" and row.get("level_differs") == "False",
+               f"holdout {HOLDOUT_SAMPLE}: inside range, level not different", "True, False",
+               f"{row.get('inside_range')}, {row.get('level_differs')}")
+    checks.add(NO_GROUP_TEXT in text and NO_GROUP_ID not in est, "holdout run: tumour/middle row not estimated",
+               "plain reason, no estimate", "as expected" if NO_GROUP_TEXT in text and NO_GROUP_ID not in est
+               else next((x.strip() for x in text.splitlines() if NO_GROUP_ID in x), "no reason printed")[:100])
+
+    # (b) the estimate command
+    code, text = run(["-m", "suctionpeaks", "estimate", HOLDOUT_IDS[0], *t])
+    checks.count("estimate command, holdout: exit code", 0, code)
+    row = {r["sample"]: r for r in read_csv_rows(os.path.join(out, "estimates", "estimates.csv"))}.get(HOLDOUT_SAMPLE, {})
+    checks.error(f"estimate command, holdout: {HOLDOUT_SAMPLE}", HOLDOUT_EXPECTED["estimate_clusters"],
+                 float(row["estimate_clusters"]) if row else None)
+    checks.add("using the saved calibration" in text, "estimate command, holdout: saved calibration used",
+               "saved", "saved" if "using the saved calibration" in text else last_lines(text, 1)[:100])
+    code, text = run(["-m", "suctionpeaks", "estimate", KNOWN_ID, "--threshold", str(THRESHOLD), "--out", run_out])
+    checks.count(f"estimate command, {KNOWN_ID}: exit code", 0, code)
+    line = next((x.strip() for x in text.splitlines() if x.strip().startswith("known amount")), "")
+    checks.add(line.startswith("known amount 3 g; estimate ") and "; difference " in line,
+               f"estimate command, {KNOWN_ID}: known amount line", "known amount 3 g; estimate ...", line[:100])
+    row = {r["sample"]: r for r in read_csv_rows(os.path.join(run_out, "estimates", "estimates.csv"))}.get(KNOWN_SAMPLE, {})
+    checks.error(f"estimate command, {KNOWN_ID}: estimate", KNOWN_ESTIMATE,
+                 float(row["estimate_clusters"]) if row else None)
+
+    # (c) manifest add on a byte copy (links to the real data folders; the real manifest.csv is never written)
+    d = os.path.join(tmp, "add")
+    os.makedirs(d)
+    for name in ("data", "tumour_data"):
+        os.symlink(os.path.join(ROOT, name), os.path.join(d, name))
+    copy = os.path.join(d, MANIFEST)
+    shutil.copyfile(os.path.join(ROOT, MANIFEST), copy)
+    with open(copy, "rb") as f:
+        original = f.read()
+    code, text = run(["-m", "suctionpeaks", "manifest", "add", os.path.join(d, "tumour_data", HOLDOUT_IDS[0]),
+                      "--material", "tumour", "--concentration", "high", "--id", "golden_added", "--manifest", copy])
+    with open(copy, "rb") as f:
+        after = f.read()
+    checks.count("manifest add: exit code", 0, code)
+    checks.add(after.startswith(original), "manifest add: existing rows byte for byte", f"first {len(original)} bytes",
+               "identical" if after.startswith(original) else "changed")
+    extra = after[len(original):]
+    ending = b"\r\n" if b"\r\n" in original else b"\n"
+    one = extra.count(b"\n") == 1 and extra.endswith(ending) and extra.startswith(b"golden_added,tumour_data/high_2gr,")
+    checks.add(one, "manifest add: one new line, same line ending", "1 line", extra.decode(errors="replace").strip()[:60])
+    code, _ = run(["-m", "suctionpeaks", "manifest", "validate", "--manifest", copy])
+    checks.count("manifest add: the result is valid", 0, code)
+
+
 def main(argv=None) -> int:
     argparse.ArgumentParser(prog="python tools/golden_check.py",
                             description="Compare the program's results with the trusted reference numbers. "
                                         "Exits with 1 if any check fails.").parse_args(argv)
     checks = Checks()
     t_start = time.perf_counter()
+    with open(os.path.join(ROOT, MANIFEST), "rb") as f:
+        manifest_bytes = f.read()
     with tempfile.TemporaryDirectory(prefix="golden_check_") as tmp:
         print(f"Analysing {len(PHANTOMS) + len(REFERENCE) + len(TUMOURS)} recordings at threshold {THRESHOLD} "
               f"into a temporary folder:")
@@ -390,8 +512,15 @@ def main(argv=None) -> int:
         print("Run command (manifest.csv) ...")
         run_command_checks(checks, tmp)
 
+        print("Estimates and manifest add (temporary copies) ...")
+        estimate_checks(checks, tmp)
+
         print("File opener and cache checks (temporary copies) ...")
         opener_checks(checks, tmp)
+
+    with open(os.path.join(ROOT, MANIFEST), "rb") as f:
+        same = f.read() == manifest_bytes
+    checks.add(same, f"{MANIFEST} itself unchanged", "unchanged", "unchanged" if same else "CHANGED")
 
     width = max(len(r[1]) for r in checks.rows)
     print()

@@ -17,16 +17,20 @@ def fmt(x: float, unit: str = "") -> str:
 
 
 def result_statement(what: str, unit: str, estimate: float, typical_error: float, worst_error: float,
-                     amount_range, recordings, cross, validity: str, item: str = "recording") -> str:
-    """The RESULT block. recordings: [(name, number of peak clusters)]; cross: [(label, value)]."""
+                     amount_range, recordings, cross, validity: str, item: str = "recording", headline_note: str = "",
+                     warnings=(), notes=()) -> str:
+    """The RESULT block. recordings: [(name, number of peak clusters)]; cross: [(label, value)].
+    headline_note is added in brackets to the first line; warnings follow the first line; notes come just before the
+    validity line."""
     lo, hi = max(0.0, estimate - typical_error), estimate + typical_error
     n = len(recordings)
     names = ", ".join(f"{nm} ({c} peak clusters)" for nm, c in recordings)
     lines = ["RESULT",
-             f"  Estimated {what}: {fmt(estimate, unit)}",
-             f"  Likely between {fmt(lo)} and {fmt(hi, unit)} (typical error of this method: {fmt(typical_error, unit)}; "
-             f"largest error in our tests: {fmt(worst_error, unit)}).",
-             f"  Based on {n} {item if n == 1 else (item + 'es' if item.endswith('s') else item + 's')}: {names}."]
+             f"  Estimated {what}: {fmt(estimate, unit)}" + (f" ({headline_note})" if headline_note else "")]
+    lines += [f"  {w}" for w in warnings]
+    lines += [f"  Likely between {fmt(lo)} and {fmt(hi, unit)} (typical error of this method: {fmt(typical_error, unit)}; "
+              f"largest error in our tests: {fmt(worst_error, unit)}).",
+              f"  Based on {n} {item if n == 1 else (item + 'es' if item.endswith('s') else item + 's')}: {names}."]
     if amount_range:
         a, b = amount_range
         if a - typical_error <= estimate <= b + typical_error:
@@ -37,6 +41,7 @@ def result_statement(what: str, unit: str, estimate: float, typical_error: float
     if cross:
         lines.append("  Cross-check with the other ways of measuring: "
                      + " and ".join(f"{fmt(v, unit)} ({lab})" for lab, v in cross) + ".")
+    lines += [f"  {x}" for x in notes]
     lines.append(f"  {validity}")
     bar = "=" * 70
     return "\n".join([bar] + lines + [bar])
@@ -62,8 +67,11 @@ def _table(headers, rows) -> str:
 
 
 def write_report(path: str, title: str, subtitle: str, one_sentence: str, steps, table_title: str, headers, rows,
-                 figure_png: str, limits, warning: str = "", footer: str = "", caption: str = "") -> None:
-    """Write a self-contained HTML page (the figure is embedded, so the single file can be sent or printed)."""
+                 figure_png: str, limits, warning: str = "", footer: str = "", caption: str = "", table_note: str = "",
+                 figure_title: str = "Estimated against true",
+                 figure_note: str = "The dotted line is a perfect estimate. ") -> None:
+    """Write a self-contained HTML page (the figure is embedded, so the single file can be sent or printed).
+    table_note is a short paragraph under the table (none by default)."""
     img = ""
     if figure_png and os.path.exists(figure_png):
         with open(figure_png, "rb") as f:
@@ -77,7 +85,9 @@ def write_report(path: str, title: str, subtitle: str, one_sentence: str, steps,
         parts.append(f"<p class='warn'>{html.escape(warning)}</p>")
     parts.append("<h2>How an estimate is made</h2><ol>" + "".join(f"<li>{html.escape(s)}</li>" for s in steps) + "</ol>")
     parts.append(f"<h2>{html.escape(table_title)}</h2>" + _table(headers, rows))
-    parts.append("<h2>Estimated against true</h2>" + img + "<p class='small'>The dotted line is a perfect estimate. "
+    if table_note:
+        parts.append(f"<p class='small'>{html.escape(table_note)}</p>")
+    parts.append(f"<h2>{html.escape(figure_title)}</h2>" + img + "<p class='small'>" + html.escape(figure_note)
                  + html.escape(caption) + "</p>")
     parts.append("<h2>Limits</h2><ul>" + "".join(f"<li>{html.escape(s)}</li>" for s in limits) + "</ul>")
     if footer:
