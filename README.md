@@ -112,3 +112,22 @@ cross-check:
 For tumours the block is also saved as `estimate_<recording>.txt` in `results/volume_tumour/`. A calibration file made
 before this feature existed has no error figures; run the calibration once again
 (`python -m suctionpeaks.volume` and `python -m suctionpeaks.volume --samples tumour_samples.csv`).
+
+## Manifest and checks
+
+The facts about each recording (material, concentration, amount, number of passes, which recordings belong to one
+sample) are written in one table, `manifest.csv`, in the project folder. File names and endings are not used as facts.
+The program recognises a recording by its content (the first line `adc1,adc2` and pairs of numbers), so a file with no
+ending works too.
+
+    python -m suctionpeaks.manifest draft --data data --data tumour_data
+    python -m suctionpeaks.manifest validate
+    python -m suctionpeaks.checks
+
+- `draft` scans the folders and writes `manifest.csv` (or `manifest.draft.csv` if `manifest.csv` exists already; it
+  never overwrites it). It fills in facts from the file names only as a starting point, with the source
+  "file name (unconfirmed)". Check every row and write the real source in the `source` column.
+- `validate` checks the table and says in plain words what is wrong, with the row number.
+- `checks` compares the table with the `analyze` results in `results/<id>/t85/`: missing tables, passes, replicates,
+  peak heights, leave-one-sample-out errors, unconfirmed facts and duplicate files. Each line says OK, WARN or FAIL;
+  the lines are also saved in `results/check_report.txt`. Options: `--manifest`, `--results-dir`, `--threshold`.
