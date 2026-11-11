@@ -170,6 +170,7 @@ def make_samples_figure(res: pd.DataFrame, material: str, unit: str, gap_ms: flo
 # ------------------------------------------------------------------ commands (called from suctionpeaks.volume)
 def run(a) -> int:
     """--samples TABLE: calibrate every material in the table."""
+    print("This command reads facts from file names. Prefer: python -m suctionpeaks run")
     samples = read_samples(a.samples)
     dirs = a.results_dir or ["results"]
     try:

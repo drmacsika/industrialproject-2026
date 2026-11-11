@@ -9,6 +9,32 @@
     python -m suctionpeaks demo "Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv" ^
         --plateau-file "GOOD_DATA_2high_middle_low_zero (big pieces).csv" --out demo_results
 
+## Run everything
+
+One command analyses every recording, checks the results and makes a calibration for each material and concentration.
+All facts (amounts, concentrations, passes, samples) come from `manifest.csv`, never from file names.
+
+1. **Edit `manifest.csv`.** One row per recording (see [Manifest and checks](#manifest-and-checks)). Write the real
+   `source` of the facts. Anything in `notes` is shown in that group's report (for example how an amount was measured).
+
+2. **Run:**
+
+       python -m suctionpeaks run
+
+   Options: `--manifest manifest.csv`, `--threshold 85`, `--out results`, `--only ID ...` (analyse only these rows),
+   `--force` (analyse again even when up to date). A recording that has not changed since its last analysis is
+   skipped as "up to date", so a second run takes a few seconds. Reference rows are analysed only when you name them
+   with `--only`. A problem in the manifest stops the run at once, with the row number and the reason.
+
+3. **Open the reports.** The run ends with a short summary and the paths of the reports:
+
+       results/calibration/<material>_<concentration>/report.html    one page per group, opens in any browser
+       results/check_report.txt                                       the trust checks (OK, WARN, FAIL)
+
+   Each group folder also has `estimate.png`, `estimates.csv`, `by_sample.csv`, `summary.csv` and `calibration.json`.
+   A group is calibrated when it has at least 2 samples and 2 different amounts. If its facts are not confirmed
+   (the `source` is blank, `none` or "unconfirmed"), its report says so in a warning box.
+
 ## Commands cheat sheet
 
 All commands below were run and work. Run them from the project folder with the virtual environment on. Put the
@@ -131,3 +157,5 @@ ending works too.
 - `checks` compares the table with the `analyze` results in `results/<id>/t85/`: missing tables, passes, replicates,
   peak heights, leave-one-sample-out errors, unconfirmed facts and duplicate files. Each line says OK, WARN or FAIL;
   the lines are also saved in `results/check_report.txt`. Options: `--manifest`, `--results-dir`, `--threshold`.
+
+To analyse, check and calibrate everything with one command, see [Run everything](#run-everything).

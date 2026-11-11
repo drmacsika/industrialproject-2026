@@ -415,6 +415,7 @@ def main(argv=None) -> int:
         _print_predictions(a, cal)
         return 0
 
+    print("This command reads facts from file names. Prefer: python -m suctionpeaks run")
     dirs = a.results_dir or ["results"]
     table, notes, thresholds = build_table(dirs, a.merge_gap_ms, a.threshold)
     for n in notes:

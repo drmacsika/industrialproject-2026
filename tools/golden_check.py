@@ -15,6 +15,11 @@ What it does
        (a) a copy with its ending removed gives the same valid peaks and clusters as the original;
        (b) a file that is not a recording makes analyze stop with a non-zero exit and the reason in the message;
        (c) two different recordings with the same name in two folders do not overwrite each other's cache or results.
+  5. The run command (python -m suctionpeaks run, driven by manifest.csv), into the temporary folder:
+       (a) it gives the same valid peaks and clusters for every phantom and tumour recording, and the same phantom/high
+           and tumour/high slopes and errors as above (the reference recording is analysed with --only);
+       (b) a second run finds every recording up to date and takes under 15 seconds;
+       (c) a copy of the manifest with an inconsistent amount within one sample stops run with the plain message.
 It prints one PASS or FAIL line per check and exits with 1 if any check fails (0 if all pass).
 Nothing is written to results/. The cache in cache/ is only read (as long as the recordings are unchanged); the very
 first run after the file-opener change adds a few fields to each meta.json there, and nothing else.
@@ -73,6 +78,9 @@ PHANTOM_ERRORS = {"n_clu": 0.44, "sumh_clu": 0.35, "h_over_delay": 0.31}
 TUMOUR_SLOPES = {"n_clu": 67.56, "sumh_clu": 22683.81, "h_over_delay": 2711.60}
 TUMOUR_ERRORS = {"n_clu": 0.17, "sumh_clu": 0.20, "h_over_delay": 0.21}
 SAMPLES_TABLE = "tumour_samples.csv"
+MANIFEST = "manifest.csv"
+SECOND_RUN_MAX_S = 15.0
+BAD_SAMPLE = ("high_1gr_1_resuc", "2", "1gr_1")   # (id, wrong amount, its sample) for the inconsistent manifest copy
 
 
 class Checks:
@@ -260,6 +268,75 @@ def check_line(checks: Checks, label: str, cal_path: str, slopes: dict, errors: 
         checks.error(f"{label} {error_text}, {FEATURE_TEXT[feat]}", errors[feat], e)
 
 
+def run_command_checks(checks: Checks, tmp: str) -> None:
+    """The run command on the real manifest, into a temporary folder (the real cache is only read)."""
+    import csv
+    import re
+
+    sys.path.insert(0, ROOT)
+    from suctionpeaks.sniff import strip_ending
+
+    out = os.path.join(tmp, "run")
+    t = ["--threshold", str(THRESHOLD), "--out", out]
+    code, text = run(["-m", "suctionpeaks", "run", *t])
+    checks.count("run: exit code", 0, code)
+    for path, exp_peaks, exp_clusters in PHANTOMS + TUMOURS:
+        rid = strip_ending(path)
+        s = read_summary(out, rid)
+        checks.count(f"run: {rid}: valid peaks", exp_peaks, None if s is None else s.get("peaks_valid"))
+        checks.count(f"run: {rid}: clusters", exp_clusters, None if s is None else s.get("clusters_valid"))
+    check_line(checks, "run phantom/high", os.path.join(out, "calibration", "phantom_high", "calibration.json"),
+               PHANTOM_SLOPES, PHANTOM_ERRORS,
+               lambda c, f: c["calibration"][f]["k_per_unit"],
+               lambda c, f: c["accuracy"][f]["loo_sample_rmse_per_recording"],   # one sample = one recording: per pass
+               "ml", "LOFO RMSE per pass")
+    check_line(checks, "run tumour/high", os.path.join(out, "calibration", "tumour_high", "calibration.json"),
+               TUMOUR_SLOPES, TUMOUR_ERRORS,
+               lambda c, f: c["calibration"][f]["k_per_unit"],
+               lambda c, f: c["accuracy"][f]["loo_sample_rmse_per_sample"],
+               "g", "LOSO RMSE per sample")
+
+    for path, exp_peaks, exp_clusters in REFERENCE:
+        rid = strip_ending(path)
+        code, _ = run(["-m", "suctionpeaks", "run", *t, "--only", rid])
+        s = read_summary(out, rid)
+        checks.count(f"run --only: {rid[:30]}: exit code", 0, code)
+        checks.count(f"run --only: {rid[:30]}: valid peaks", exp_peaks, None if s is None else s.get("peaks_valid"))
+        checks.count(f"run --only: {rid[:30]}: clusters", exp_clusters, None if s is None else s.get("clusters_valid"))
+
+    n_expected = len(PHANTOMS) + len(TUMOURS) + len(REFERENCE)
+    t0 = time.perf_counter()
+    code, text = run(["-m", "suctionpeaks", "run", *t])
+    secs = time.perf_counter() - t0
+    m = re.search(r"Recordings: (\d+) analysed, (\d+) up to date, \d+ reference not analysed, (\d+) failed", text)
+    found = "no summary line" if m is None else f"{m.group(1)} analysed, {m.group(2)} up to date, {m.group(3)} failed"
+    checks.add(code == 0 and m is not None and (m.group(1), m.group(2), m.group(3)) == ("0", str(n_expected), "0"),
+               "run again: every recording up to date", f"0 analysed, {n_expected} up to date, 0 failed", found)
+    checks.add(secs < SECOND_RUN_MAX_S, "run again: time", f"under {SECOND_RUN_MAX_S:g} s", f"{secs:.1f} s")
+
+    bad_id, bad_amount, bad_sample = BAD_SAMPLE
+    bad_manifest = os.path.join(tmp, "manifest_inconsistent.csv")
+    with open(os.path.join(ROOT, MANIFEST), newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        fields, rows = reader.fieldnames, list(reader)
+    for r in rows:
+        r["path"] = os.path.join(ROOT, r["path"])           # the copy lives elsewhere: absolute paths
+        if r["id"] == bad_id:
+            r["amount"] = bad_amount
+    with open(bad_manifest, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+    bad_out = os.path.join(tmp, "run_bad")
+    code, text = run(["-m", "suctionpeaks", "run", "--manifest", bad_manifest, "--out", bad_out])
+    checks.count("run, inconsistent manifest: exit code", 2, code)
+    wanted = f'sample "{bad_sample}" has different amounts'
+    checks.add(wanted in text, "run, inconsistent manifest: plain message", wanted,
+               next((line.strip() for line in text.splitlines() if "different amounts" in line), last_lines(text, 1))[:100])
+    checks.add(not os.path.exists(bad_out), "run, inconsistent manifest: nothing written", "no out folder",
+               "no out folder" if not os.path.exists(bad_out) else "out folder created")
+
+
 def main(argv=None) -> int:
     argparse.ArgumentParser(prog="python tools/golden_check.py",
                             description="Compare the program's results with the trusted reference numbers. "
@@ -309,6 +386,9 @@ def main(argv=None) -> int:
                        lambda c, f: c["calibration"][f]["k_per_unit"],
                        lambda c, f: c["accuracy"][f]["loo_sample_rmse_per_sample"],
                        "g", "LOSO RMSE per sample")
+
+        print("Run command (manifest.csv) ...")
+        run_command_checks(checks, tmp)
 
         print("File opener and cache checks (temporary copies) ...")
         opener_checks(checks, tmp)

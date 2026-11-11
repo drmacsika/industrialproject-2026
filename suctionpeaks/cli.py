@@ -54,9 +54,63 @@ def _check_results_folder(out_dir: str, stem: str, file: str):
             f'or move the old folder to archive/ first.')
 
 
+class AnalysisStopped(Exception):
+    """The analysis of one recording stopped. The message is written for the person running the program."""
+
+
+def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir: str = "cache", log=print):
+    """Analyse one recording and write its tables, overview picture and summary to out_dir, with names <stem>_*.
+
+    This is the analyze command's code path; the run command uses it too (with the manifest id as stem).
+    Returns (Result, path of the picture or a note why it was skipped). Raises AnalysisStopped when out_dir holds
+    results of a different recording or when the file cannot be read as a recording; nothing is written then."""
+    from .io import RecordingError
+    from .pipeline import analyze
+
+    message = _check_results_folder(out_dir, stem, file)
+    if message:
+        raise AnalysisStopped(message)
+    try:
+        res = analyze(file, params, cache_dir, log)
+    except RecordingError as e:
+        raise AnalysisStopped(str(e)) from e
+    os.makedirs(out_dir, exist_ok=True)
+    res.peaks.to_csv(os.path.join(out_dir, f"{stem}_peaks.csv"), index=False)
+    res.plateaus.to_csv(os.path.join(out_dir, f"{stem}_plateaus.csv"), index=False)
+    res.windows.to_csv(os.path.join(out_dir, f"{stem}_windows_of_15.csv"), index=False)
+    res.segments.to_csv(os.path.join(out_dir, f"{stem}_segments.csv"), index=False)
+    picture = os.path.join(out_dir, f"{stem}_overview.png")
+    try:
+        from .plots import plot_overview
+
+        plot_overview(res, picture)
+    except Exception as e:  # the picture is a convenience; never fail the analysis because of it
+        picture = f"(picture skipped: {e})"
+    with open(os.path.join(out_dir, f"{stem}_summary.json"), "w") as f:
+        json.dump({**res.summary(), "timings": res.timings}, f, indent=1)
+    return res, picture
+
+
+# commands that live in their own module; "python -m suctionpeaks NAME ..." hands the rest of the line to them
+DELEGATED = {
+    "run": ("run", "analyse, check and calibrate everything listed in manifest.csv"),
+    "manifest": ("manifest", "write a draft manifest or check one (same as python -m suctionpeaks.manifest)"),
+    "checks": ("checks", "check the manifest against the analyze results (same as python -m suctionpeaks.checks)"),
+}
+
+
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv and argv[0] in DELEGATED:
+        import importlib
+
+        module = importlib.import_module(f".{DELEGATED[argv[0]][0]}", __package__)
+        return module.main(argv[1:])
+
     ap = argparse.ArgumentParser(prog="suctionpeaks", description="Peak detection for two-channel suction recordings.")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, (_, help_) in DELEGATED.items():
+        sub.add_parser(name, help=help_ + f"; see python -m suctionpeaks {name} -h", add_help=False)
 
     c = sub.add_parser("convert", help="convert a CSV to the fast binary cache (one time)")
     c.add_argument("file")
@@ -95,31 +149,14 @@ def main(argv=None) -> int:
         return 0
 
     if a.cmd == "analyze":
-        from .pipeline import analyze, format_timings
+        from .pipeline import format_timings
 
         stem = strip_ending(a.file)
         a.out = os.path.join(a.out, stem, f"t{a.threshold:g}")  # results/<recording>/t<threshold>/
-        message = _check_results_folder(a.out, stem, a.file)
-        if message:
-            return _stop(message)
         try:
-            res = analyze(a.file, _params(a), a.cache_dir)
-        except RecordingError as e:
+            res, picture = write_analysis(a.file, a.out, stem, _params(a), a.cache_dir)
+        except AnalysisStopped as e:
             return _stop(str(e))
-        os.makedirs(a.out, exist_ok=True)
-        res.peaks.to_csv(os.path.join(a.out, f"{stem}_peaks.csv"), index=False)
-        res.plateaus.to_csv(os.path.join(a.out, f"{stem}_plateaus.csv"), index=False)
-        res.windows.to_csv(os.path.join(a.out, f"{stem}_windows_of_15.csv"), index=False)
-        res.segments.to_csv(os.path.join(a.out, f"{stem}_segments.csv"), index=False)
-        picture = os.path.join(a.out, f"{stem}_overview.png")
-        try:
-            from .plots import plot_overview
-
-            plot_overview(res, picture)
-        except Exception as e:  # the picture is a convenience; never fail the analysis because of it
-            picture = f"(picture skipped: {e})"
-        with open(os.path.join(a.out, f"{stem}_summary.json"), "w") as f:
-            json.dump({**res.summary(), "timings": res.timings}, f, indent=1)
         print(format_timings(res))
         print(f"\ntables and the overview picture written to {a.out}/  ({os.path.basename(picture)})")
         return 0
