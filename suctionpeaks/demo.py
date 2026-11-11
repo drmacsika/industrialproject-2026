@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .detect import Params, apply_plateaus, detect_range, window_table, CHUNK
-from .io import FS, open_recording
+from .io import BLOCK, FS, open_recording
 from .pipeline import analyze, format_timings
 from .signal import baseline_samples, block_baseline, find_plateaus, smooth
 
@@ -22,6 +22,15 @@ BIG_PIECES_GROUPS = {
     "zero": (221, 268, 0),
     "water": (281, 341, 0),
 }
+# How the Big pieces recording is recognised: by its content, never by its name. It has 16,823,552 rows (336.5 s at
+# 50,000 rows per second) and a typical adc2 level (the median of the block medians) of 666 counts. The row count is
+# exact and must match within one block (0.1 s), which allows a re-export that cuts or adds a partial block; the
+# nearest other recording is 12 percent shorter. The level is a second check against an unrelated recording that
+# happens to be as long.
+BIG_PIECES_ROWS = 16_823_552
+BIG_PIECES_ROWS_TOLERANCE = BLOCK
+BIG_PIECES_ADC2_LEVEL = 666.0
+BIG_PIECES_LEVEL_TOLERANCE = 10.0
 COLORS = {"middle": "C2", "high": "C3", "low": "C0", "zero": "C7", "water": "C9"}
 
 
@@ -33,6 +42,14 @@ def parse_groups(text: str) -> dict:
         a, b = span.split("-")
         out[name.strip()] = (float(a), float(b), int(exp))
     return out
+
+
+def is_big_pieces(rec) -> bool:
+    """True when the recording is the Big pieces reference recording, judged by its content (length and level)."""
+    if abs(rec.n - BIG_PIECES_ROWS) > BIG_PIECES_ROWS_TOLERANCE:
+        return False
+    level = float(np.median(rec.blocks[:, 1, 1]))
+    return abs(level - BIG_PIECES_ADC2_LEVEL) <= BIG_PIECES_LEVEL_TOLERANCE
 
 
 def group_counts(peaks: pd.DataFrame, groups: dict) -> pd.DataFrame:
@@ -63,7 +80,6 @@ def _envelope(x: np.ndarray, buckets: int = 3000):
 
 def run_demo(reference: str, out_dir: str, params: Params | None = None, plateau_file: str | None = None, cache_dir: str = "cache", groups: dict | None = None, log=print) -> str:
     os.makedirs(out_dir, exist_ok=True)
-    groups = groups or BIG_PIECES_GROUPS
     p = params or Params()
     lines = []
     res = analyze(reference, p, cache_dir, log)
@@ -71,6 +87,8 @@ def run_demo(reference: str, out_dir: str, params: Params | None = None, plateau
     lines.append(format_timings(res))
     rec = res.recording
     base = block_baseline(rec.blocks)
+    if not groups:  # the built-in groups are the Big pieces ones: use them only for that recording
+        groups = BIG_PIECES_GROUPS if is_big_pieces(rec) else None
 
     # Figure 1: raw, both channels
     fig, ax = plt.subplots(2, 1, figsize=(13, 6), sharex=True)
@@ -104,61 +122,70 @@ def run_demo(reference: str, out_dir: str, params: Params | None = None, plateau
     fig.savefig(os.path.join(out_dir, "fig2_baseline_removal.png"), dpi=90)
     plt.close(fig)
 
-    # Figure 3: detected peaks and counts per group
-    lines.append("")
-    lines.append(f"3. DETECTED PEAKS PER GROUP (threshold {p.threshold:.0f} counts above baseline)")
-    gc = group_counts(res.peaks, groups)
-    lines.append(gc.to_string(index=False, float_format=lambda x: f"{x:.0f}"))
-    tot_exp, tot_found = int(gc["expected"].sum()), int(gc["found"].sum())
-    lines.append(f"  total expected {tot_exp}, found {tot_found}; false detections in the empty groups: {int(gc[gc['expected'] == 0]['found'].sum())}")
-    gc.to_csv(os.path.join(out_dir, "group_counts.csv"), index=False)
-    v = res.peaks[res.peaks["valid"]]
-    mn, mx, t = _envelope(np.asarray(rec.data[:, 1]).astype(np.float32) - np.median(rec.data[:, 1]), 3000)
-    fig, ax = plt.subplots(figsize=(13, 5))
-    ax.fill_between(t, mn, mx, color="C1", alpha=0.35)
-    for g, (a, b_, exp) in groups.items():
-        ax.axvspan(a, b_, color=COLORS.get(g, "C5"), alpha=0.08)
-        n = int(((v["time_s"] >= a) & (v["time_s"] <= b_)).sum())
-        ax.text((a + b_) / 2, 0.97, f"{g}: {n} of {exp}", ha="center", va="top", fontsize=10, transform=ax.get_xaxis_transform())
-    ax.scatter(v["time_s"], v["height2"], s=14, color="k", zorder=3, label="detected peaks")
-    ax.axhline(p.threshold, color="r", ls="--", lw=1, label=f"threshold {p.threshold:.0f}")
-    ax.set_title(f"3. Detected peaks (adc2) versus the known group structure")
-    ax.set_xlabel("time (s)")
-    ax.set_ylabel("counts above baseline")
-    ax.legend(loc="center right")
-    fig.tight_layout()
-    fig.savefig(os.path.join(out_dir, "fig3_detected_peaks.png"), dpi=90)
-    plt.close(fig)
-
-    # Figure 4: threshold sweep
-    lines.append("")
-    lines.append("4. THRESHOLD SWEEP (what happens if the threshold is too low or too high)")
-    low = Params(**{**p.__dict__, "threshold": 20.0})
-    parts = [detect_range(rec, a, min(a + CHUNK, rec.n), low, base) for a in range(0, rec.n, CHUNK)]
-    allp = apply_plateaus(pd.concat(parts, ignore_index=True), find_plateaus(rec.blocks, min_level=p.plateau_min_level), low)
-    allp = allp[allp["valid"]]
-    Ts = [20, 30, 40, 50, 60, 70, 85, 100, 125, 150, 200, 300]
-    table = {g: [] for g in groups}
-    for T in Ts:
-        h = allp[allp["height2"] >= T]
+    if groups:
+        # Figure 3: detected peaks and counts per group
+        lines.append("")
+        lines.append(f"3. DETECTED PEAKS PER GROUP (threshold {p.threshold:.0f} counts above baseline)")
+        gc = group_counts(res.peaks, groups)
+        lines.append(gc.to_string(index=False, float_format=lambda x: f"{x:.0f}"))
+        tot_exp, tot_found = int(gc["expected"].sum()), int(gc["found"].sum())
+        lines.append(f"  total expected {tot_exp}, found {tot_found}; false detections in the empty groups: {int(gc[gc['expected'] == 0]['found'].sum())}")
+        gc.to_csv(os.path.join(out_dir, "group_counts.csv"), index=False)
+        v = res.peaks[res.peaks["valid"]]
+        mn, mx, t = _envelope(np.asarray(rec.data[:, 1]).astype(np.float32) - np.median(rec.data[:, 1]), 3000)
+        fig, ax = plt.subplots(figsize=(13, 5))
+        ax.fill_between(t, mn, mx, color="C1", alpha=0.35)
         for g, (a, b_, exp) in groups.items():
-            table[g].append(int(((h["time_s"] >= a) & (h["time_s"] <= b_)).sum()))
-    sweep = pd.DataFrame(table, index=Ts)
-    sweep.index.name = "threshold"
-    lines.append(sweep.to_string())
-    lines.append("  expected: " + ", ".join(f"{g}={e}" for g, (_, _, e) in groups.items()))
-    sweep.to_csv(os.path.join(out_dir, "threshold_sweep.csv"))
-    fig, ax = plt.subplots(figsize=(9, 5))
-    for g, (_, _, e) in groups.items():
-        ax.plot(Ts, [min(x, 60) for x in table[g]], "-o", color=COLORS.get(g, "C5"), label=f"{g} (expected {e})")
-    ax.set_xscale("log")
-    ax.set_xlabel("threshold (counts above baseline)")
-    ax.set_ylabel("peaks detected (capped at 60)")
-    ax.set_title("4. Too low: false peaks flood in. Too high: real peaks are lost.")
-    ax.legend()
-    fig.tight_layout()
-    fig.savefig(os.path.join(out_dir, "fig4_threshold_sweep.png"), dpi=90)
-    plt.close(fig)
+            ax.axvspan(a, b_, color=COLORS.get(g, "C5"), alpha=0.08)
+            n = int(((v["time_s"] >= a) & (v["time_s"] <= b_)).sum())
+            ax.text((a + b_) / 2, 0.97, f"{g}: {n} of {exp}", ha="center", va="top", fontsize=10, transform=ax.get_xaxis_transform())
+        ax.scatter(v["time_s"], v["height2"], s=14, color="k", zorder=3, label="detected peaks")
+        ax.axhline(p.threshold, color="r", ls="--", lw=1, label=f"threshold {p.threshold:.0f}")
+        ax.set_title(f"3. Detected peaks (adc2) versus the known group structure")
+        ax.set_xlabel("time (s)")
+        ax.set_ylabel("counts above baseline")
+        ax.legend(loc="center right")
+        fig.tight_layout()
+        fig.savefig(os.path.join(out_dir, "fig3_detected_peaks.png"), dpi=90)
+        plt.close(fig)
+
+        # Figure 4: threshold sweep
+        lines.append("")
+        lines.append("4. THRESHOLD SWEEP (what happens if the threshold is too low or too high)")
+        low = Params(**{**p.__dict__, "threshold": 20.0})
+        parts = [detect_range(rec, a, min(a + CHUNK, rec.n), low, base) for a in range(0, rec.n, CHUNK)]
+        allp = apply_plateaus(pd.concat(parts, ignore_index=True), find_plateaus(rec.blocks, min_level=p.plateau_min_level), low)
+        allp = allp[allp["valid"]]
+        Ts = [20, 30, 40, 50, 60, 70, 85, 100, 125, 150, 200, 300]
+        table = {g: [] for g in groups}
+        for T in Ts:
+            h = allp[allp["height2"] >= T]
+            for g, (a, b_, exp) in groups.items():
+                table[g].append(int(((h["time_s"] >= a) & (h["time_s"] <= b_)).sum()))
+        sweep = pd.DataFrame(table, index=Ts)
+        sweep.index.name = "threshold"
+        lines.append(sweep.to_string())
+        lines.append("  expected: " + ", ".join(f"{g}={e}" for g, (_, _, e) in groups.items()))
+        sweep.to_csv(os.path.join(out_dir, "threshold_sweep.csv"))
+        fig, ax = plt.subplots(figsize=(9, 5))
+        for g, (_, _, e) in groups.items():
+            ax.plot(Ts, [min(x, 60) for x in table[g]], "-o", color=COLORS.get(g, "C5"), label=f"{g} (expected {e})")
+        ax.set_xscale("log")
+        ax.set_xlabel("threshold (counts above baseline)")
+        ax.set_ylabel("peaks detected (capped at 60)")
+        ax.set_title("4. Too low: false peaks flood in. Too high: real peaks are lost.")
+        ax.legend()
+        fig.tight_layout()
+        fig.savefig(os.path.join(out_dir, "fig4_threshold_sweep.png"), dpi=90)
+        plt.close(fig)
+    else:
+        lines.append("")
+        lines.append("3. DETECTED PEAKS PER GROUP")
+        lines.append("  Skipped: this recording is not the Big pieces reference and no --groups were given, so there are "
+                     "no known groups to compare with.")
+        lines.append("")
+        lines.append("4. THRESHOLD SWEEP")
+        lines.append("  Skipped: the sweep is counted per known group (see section 3).")
 
     # Figure 5: plateau
     lines.append("")

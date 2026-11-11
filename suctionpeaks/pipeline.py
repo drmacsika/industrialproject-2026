@@ -46,6 +46,9 @@ class Result:
             "median_height_valid": float(v["height2"].median()) if len(v) else 0.0,
             "median_width_ms": float(v["width_ms"].median()) if len(v) else 0.0,
             "median_abs_delay_ms": float(v["delay_ms"].abs().median()) if len(v) else 0.0,
+            "source_path": self.recording.source,
+            "source_size": self.recording.source_size,
+            "source_fingerprint": self.recording.source_fingerprint,
         }
 
 

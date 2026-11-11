@@ -8,7 +8,7 @@ Kinds
   csv-no-header  the first lines are pairs of whole numbers, with no header
   cache          a binary file (size a multiple of 4) with a converted-file sidecar (.meta.json or .blocks.npy)
                  next to it or in the cache folder
-  unknown        anything else; the detail says why and quotes the first line
+  unknown        anything else (a NumPy .npy file is always unknown); the detail says why and quotes the first line
 
 Only the first 4 KB are read, so a 7 GB recording is recognised at once. Standard library only.
 """
@@ -21,6 +21,7 @@ HEAD_BYTES = 4096
 MAX_DATA_LINES = 20
 QUOTE_CHARS = 60
 _BOM = b"\xef\xbb\xbf"
+_NPY_MAGIC = b"\x93NUMPY"
 _ENDING = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,4}$")
 
 
@@ -84,6 +85,8 @@ def sniff_recording(path: str, cache_dir: str = "cache"):
         return "unknown", f"cannot be read: {e}"
     if not head:
         return "unknown", "empty file"
+    if head.startswith(_NPY_MAGIC):
+        return "unknown", "a NumPy array file (.npy), not a recording"
     if head.startswith(_BOM):
         head = head[len(_BOM):]
     text = _as_text(head)

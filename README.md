@@ -22,6 +22,8 @@ recordings in `data/`. Put quotes around file names (they contain spaces and bra
     results/volume/                     volume estimate (all known-volume recordings together)
 
 `--out` changes the root folder (default `results`). The converted copies of the recordings are in `cache/`.
+The cache is a fast binary copy of a recording, made the first time you open it.
+It is rebuilt when the recording's size, time or content changes; a different recording with the same name gets its own copy.
 
 | I want to | Command | What I get |
 |---|---|---|
@@ -59,14 +61,12 @@ A calibration made on one material does not carry over to another. On our data t
 recordings reads 35 to 40 percent low, because their peaks are weaker and wider. So each material gets its own line,
 made from recordings of that material with known amounts.
 
-1. Put the recordings in a folder and give them a `.csv` ending. The program treats a file without `.csv` as an
-   already converted binary file. If the names have no ending, make links (nothing is copied or renamed):
+1. Put the recordings in a folder. A `.csv` ending is not needed: the program recognises a recording by its content,
+   so a file with no ending works as it is (nothing to rename, nothing to link).
 
-       for f in tumour_data/high_*; do case "$f" in *.csv) ;; *) [ -e "$f.csv" ] || ln -s "$(basename "$f")" "$f.csv";; esac; done
+2. Analyse them (links, if there are any, are skipped so that each recording is analysed once):
 
-2. Analyse them:
-
-       for f in tumour_data/*.csv; do python -m suctionpeaks analyze "$f"; done
+       for f in tumour_data/*; do [ -L "$f" ] || python -m suctionpeaks analyze "$f"; done
 
 3. Write a small table of the known samples, one row per recording (`tumour_samples.csv` in the project folder):
 

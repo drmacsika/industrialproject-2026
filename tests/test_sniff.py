@@ -65,6 +65,16 @@ class SniffTest(unittest.TestCase):
             f.write(b"x")
         self.assertEqual(self.sniff(p)[0], "cache")
 
+    def test_numpy_file_is_unknown_even_with_a_sidecar(self):
+        import numpy as np
+
+        p = os.path.join(self.dir, "rec.npy")
+        np.save(p, np.zeros((100, 2), dtype=np.int16))
+        self.write("rec.meta.json", "{}")
+        kind, detail = self.sniff(p)
+        self.assertEqual(kind, "unknown")
+        self.assertIn("NumPy", detail)
+
     def test_binary_without_sidecar_is_unknown(self):
         kind, detail = self.sniff(self.write("lonely.i16", b"\x00\x01" * 2048))
         self.assertEqual(kind, "unknown")

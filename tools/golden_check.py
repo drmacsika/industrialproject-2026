@@ -10,8 +10,14 @@ What it does
   2. Reads peaks_valid and clusters_valid from each *_summary.json and compares them with the expected numbers.
   3. Runs the volume command and the samples command (tumour_samples.csv) on those temporary results and compares
      the slopes and the leave-out errors.
+  4. File opener and cache checks, on copies of the smallest phantom recording in temporary folders (own temporary
+     cache and results, never cache/ or results/):
+       (a) a copy with its ending removed gives the same valid peaks and clusters as the original;
+       (b) a file that is not a recording makes analyze stop with a non-zero exit and the reason in the message;
+       (c) two different recordings with the same name in two folders do not overwrite each other's cache or results.
 It prints one PASS or FAIL line per check and exits with 1 if any check fails (0 if all pass).
-Nothing is written to results/. The cache in cache/ is only read (as long as the recordings are unchanged).
+Nothing is written to results/. The cache in cache/ is only read (as long as the recordings are unchanged); the very
+first run after the file-opener change adds a few fields to each meta.json there, and nothing else.
 
 Tolerances: counts must be exact, slopes within 0.1 percent, errors within 0.01.
 The expected numbers below are the reference results at threshold 85 (November 2026).
@@ -137,6 +143,99 @@ def analyze_all(groups, tmp: str, checks: Checks) -> dict:
     return failed
 
 
+def read_summary(folder: str, stem: str):
+    path = os.path.join(folder, stem, f"t{THRESHOLD}", f"{stem}_summary.json")
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def opener_checks(checks: Checks, tmp: str) -> None:
+    """The file opener and the cache, on copies of the smallest phantom recording (temporary folders only)."""
+    import shutil
+
+    path, exp_peaks, exp_clusters = PHANTOMS[4]          # recording 5, about 31 MB
+    src = os.path.join(ROOT, path)
+    if not os.path.exists(src):
+        for name in ("(a) copy without ending", "(b) not a recording", "(c) same name, two folders"):
+            checks.fail(f"opener {name}", "run", f"{path} not found")
+        return
+    base = os.path.join(tmp, "opener")
+    t = ["--threshold", str(THRESHOLD)]
+
+    # (a) the same recording with its ending removed
+    d = os.path.join(base, "a")
+    os.makedirs(d)
+    copy = os.path.join(d, "phantom_no_ending")
+    shutil.copyfile(src, copy)
+    code, out = run(["-m", "suctionpeaks", "analyze", copy, *t, "--cache-dir", os.path.join(d, "cache"),
+                     "--out", os.path.join(d, "out")])
+    s = read_summary(os.path.join(d, "out"), "phantom_no_ending")
+    checks.count("opener (a) no ending: exit code", 0, code)
+    checks.count("opener (a) no ending: valid peaks", exp_peaks, None if s is None else s.get("peaks_valid"))
+    checks.count("opener (a) no ending: clusters", exp_clusters, None if s is None else s.get("clusters_valid"))
+
+    # (b) a file that is not a recording
+    d = os.path.join(base, "b")
+    os.makedirs(d)
+    bad = os.path.join(d, "not_a_recording")
+    with open(bad, "w") as f:
+        f.write("time,value\n1,2\n3,4\n")
+    code, out = run(["-m", "suctionpeaks", "analyze", bad, *t, "--cache-dir", os.path.join(d, "cache"),
+                     "--out", os.path.join(d, "out")])
+    checks.add(code != 0, "opener (b) not a recording: exit code", "non-zero", str(code))
+    checks.add('"time,value"' in out, "opener (b) not a recording: message has the sniff detail",
+               'first line "time,value"', last_lines(out, 1)[:100])
+    checks.add(not os.path.exists(os.path.join(d, "cache")), "opener (b) not a recording: nothing converted",
+               "no cache folder", "no cache folder" if not os.path.exists(os.path.join(d, "cache")) else "cache created")
+
+    # (c) the same name in two folders, with different content (the second is the first cut by about 10 MB)
+    d = os.path.join(base, "c")
+    one, two = os.path.join(d, "one", "same_name"), os.path.join(d, "two", "same_name")
+    os.makedirs(os.path.dirname(one))
+    os.makedirs(os.path.dirname(two))
+    shutil.copyfile(src, one)
+    with open(src, "rb") as f:
+        data = f.read()
+    data = data[: len(data) - 10_000_000]
+    with open(two, "wb") as f:
+        f.write(data[: data.rfind(b"\n") + 1])
+    cache, out1, out2 = os.path.join(d, "cache"), os.path.join(d, "out1"), os.path.join(d, "out2")
+    code1, _ = run(["-m", "suctionpeaks", "analyze", one, *t, "--cache-dir", cache, "--out", out1])
+    s1 = read_summary(out1, "same_name")
+
+    def metas() -> dict:
+        found = {}
+        for m in sorted(os.listdir(cache)):
+            if m.endswith(".meta.json"):
+                with open(os.path.join(cache, m)) as f:
+                    found[m] = f.read()
+        return found
+
+    before = metas()
+    code2, msg2 = run(["-m", "suctionpeaks", "analyze", two, *t, "--cache-dir", cache, "--out", out1])  # same results folder
+    s1_after = read_summary(out1, "same_name")
+    checks.count("opener (c) first recording: valid peaks", exp_peaks, None if s1 is None else s1.get("peaks_valid"))
+    checks.add(code1 == 0 and code2 != 0, "opener (c) same results folder: second one is stopped", "exit 0, then non-zero",
+               f"exit {code1}, then {code2}")
+    checks.add(os.path.realpath(one) in msg2 and os.path.realpath(two) in msg2,
+               "opener (c) same results folder: message names both paths", "both paths", last_lines(msg2, 1)[:100])
+    checks.add(s1 is not None and s1 == s1_after, "opener (c) first results are not overwritten", "unchanged",
+               "unchanged" if s1 is not None and s1 == s1_after else "changed")
+    code3, _ = run(["-m", "suctionpeaks", "analyze", two, *t, "--cache-dir", cache, "--out", out2])
+    s2 = read_summary(out2, "same_name")
+    after = metas()
+    kept = all(after.get(k) == v for k, v in before.items())
+    paths = sorted(json.loads(v)["source"]["real_path"] for v in after.values())
+    checks.add(code3 == 0 and s2 is not None and s1 is not None and s2.get("source_path") == os.path.realpath(two)
+               and s2.get("rows") != s1.get("rows"), "opener (c) second recording analysed on its own", "exit 0, own data",
+               f"exit {code3}")
+    checks.add(len(after) == 2 and kept and paths == sorted([os.path.realpath(one), os.path.realpath(two)]),
+               "opener (c) cache: two entries, the first one unchanged", "2 entries", f"{len(after)} entries, first kept: {kept}")
+
+
 def check_line(checks: Checks, label: str, cal_path: str, slopes: dict, errors: dict, slope_of, error_of,
                slope_unit: str, error_text: str) -> None:
     try:
@@ -210,6 +309,9 @@ def main(argv=None) -> int:
                        lambda c, f: c["calibration"][f]["k_per_unit"],
                        lambda c, f: c["accuracy"][f]["loo_sample_rmse_per_sample"],
                        "g", "LOSO RMSE per sample")
+
+        print("File opener and cache checks (temporary copies) ...")
+        opener_checks(checks, tmp)
 
     width = max(len(r[1]) for r in checks.rows)
     print()
