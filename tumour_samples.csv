@@ -1,0 +1,11 @@
+file,material,amount,unit,sample
+high_1gr_1,tumour,1,g,1gr_1
+high_1gr_1_resuc,tumour,1,g,1gr_1
+high_1gr_2,tumour,1,g,1gr_2
+high_1gr_2_resuc,tumour,1,g,1gr_2
+high_1gr_3,tumour,1,g,1gr_3
+high_1gr_3_resuc,tumour,1,g,1gr_3
+high_2gr,tumour,2,g,2gr
+high_2gr_resuc,tumour,2,g,2gr
+high_3gr,tumour,3,g,3gr
+high_3gr_resuc,tumour,3,g,3gr

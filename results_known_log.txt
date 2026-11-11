@@ -1,0 +1,841 @@
+total 18081976
+-rw-r--r--@ 1 archangelmacsika  staff   7.1G Oct 20  2025 1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction).csv
+-rw-r--r--@ 1 archangelmacsika  staff   189M Sep 18 10:47 1.csv
+-rw-r--r--@ 1 archangelmacsika  staff   344M Oct 20  2025 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv
+-rw-r--r--@ 1 archangelmacsika  staff   265M Oct 20  2025 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv
+-rw-r--r--@ 1 archangelmacsika  staff   183M Oct 20  2025 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv
+-rw-r--r--@ 1 archangelmacsika  staff    30M Oct 20  2025 5. suction_HIGH_CONC_1ml_and_no_resuction.csv
+-rw-r--r--@ 1 archangelmacsika  staff    55M Oct 20  2025 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv
+-rw-r--r--@ 1 archangelmacsika  staff   126M Oct 20  2025 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv
+-rw-r--r--@ 1 archangelmacsika  staff    30M Oct 20  2025 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv
+-rw-r--r--@ 1 archangelmacsika  staff    31M Oct 20  2025 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv
+-rw-r--r--@ 1 archangelmacsika  staff   144M Sep 18 12:09 Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv
+-rw-r--r--@ 1 archangelmacsika  staff   189M Sep 18 10:47 GOOD DATA 2high middle low zero (big pieces).csv
+=== data/2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv
+--- threshold 50
+[io] converting 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv (360 MB) to a binary cache...
+[io] converted 39,960,448 rows in 2.4 s (153 MB/s of CSV)
+File: 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv   rows: 39,960,448   recording length: 799.2 s
+  CSV -> binary conversion (one time):       2.4 s
+  open / convert total:                      2.4 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            1.04 s
+  plateau flags + 15-peak windows:          0.06 s
+  TOTAL:                                     3.5 s
+  analysis speed: 717 seconds of recording per second of computing
+  peak memory: 499 MB
+  peaks found: 4347   valid: 4072   inside plateaus (dropped): 275
+  plateaus found: 6   median height: 172   median width: 40.5 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 17.1 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     16.3   24.3       43          190.5       705.5      
+       2     62.0  257.2     1445          191.0      2208.2      
+       3    400.9  589.0     1720          130.7      1327.0      
+       4    676.0  785.8      864          223.8      1779.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2    130.3  131.2         0.9  122.0
+       2    252.9  253.6         0.7 1562.0
+       1    255.5  256.8         1.3  142.0
+       1    402.9  403.3         0.4   48.0
+       1    435.0  435.4         0.4  164.0
+       1    554.7  555.1         0.4   62.0
+
+tables and the overview picture written to results_known_t50/  (2. suction_HIGH_CONC_4ml_(and_2_times_resuction)_overview.png)
+--- threshold 70
+[io] cache found for 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv; skipping conversion
+File: 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv   rows: 39,960,448   recording length: 799.2 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            1.06 s
+  plateau flags + 15-peak windows:          0.05 s
+  TOTAL:                                     1.1 s
+  analysis speed: 708 seconds of recording per second of computing
+  peak memory: 486 MB
+  peaks found: 3755   valid: 3482   inside plateaus (dropped): 273
+  plateaus found: 6   median height: 205   median width: 35.3 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 17.1 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     16.6   24.3       37          196.6       705.5      
+       2     62.0  257.2     1305          209.8      2208.2      
+       3    400.9  589.0     1361          179.0      1327.0      
+       4    676.0  780.7      779          254.8      1779.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2    130.3  131.2         0.9  122.0
+       2    252.9  253.6         0.7 1562.0
+       1    255.5  256.8         1.3  142.0
+       1    402.9  403.3         0.4   48.0
+       1    435.0  435.4         0.4  164.0
+       1    554.7  555.1         0.4   62.0
+
+tables and the overview picture written to results_known_t70/  (2. suction_HIGH_CONC_4ml_(and_2_times_resuction)_overview.png)
+--- threshold 85
+[io] cache found for 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv; skipping conversion
+File: 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv   rows: 39,960,448   recording length: 799.2 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            1.04 s
+  plateau flags + 15-peak windows:          0.04 s
+  TOTAL:                                     1.1 s
+  analysis speed: 732 seconds of recording per second of computing
+  peak memory: 488 MB
+  peaks found: 3246   valid: 2972   inside plateaus (dropped): 274
+  plateaus found: 6   median height: 253   median width: 29.1 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 17.7 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     16.6   24.3       35          197.6       705.5      
+       2     62.0  257.2     1164          253.8      2208.2      
+       3    400.9  589.0     1085          234.9      1327.0      
+       4    676.0  779.8      688          285.1      1779.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2    130.3  131.2         0.9  122.0
+       2    252.9  253.6         0.7 1562.0
+       1    255.5  256.8         1.3  142.0
+       1    402.9  403.3         0.4   48.0
+       1    435.0  435.4         0.4  164.0
+       1    554.7  555.1         0.4   62.0
+
+tables and the overview picture written to results_known_t85/  (2. suction_HIGH_CONC_4ml_(and_2_times_resuction)_overview.png)
+--- threshold 120
+[io] cache found for 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv; skipping conversion
+File: 2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv   rows: 39,960,448   recording length: 799.2 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            1.00 s
+  plateau flags + 15-peak windows:          0.04 s
+  TOTAL:                                     1.1 s
+  analysis speed: 762 seconds of recording per second of computing
+  peak memory: 488 MB
+  peaks found: 2822   valid: 2568   inside plateaus (dropped): 254
+  plateaus found: 6   median height: 294   median width: 27.9 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 17.7 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     16.6   24.3       30          202.2       705.5      
+       2     62.0  257.2     1035          289.8      2208.2      
+       3    400.9  589.0      908          282.9      1327.0      
+       4    676.0  779.8      595          328.6      1779.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2    130.3  131.2         0.9  122.0
+       2    252.9  253.6         0.7 1562.0
+       1    255.5  256.8         1.3  142.0
+       1    402.9  403.3         0.4   48.0
+       1    435.0  435.4         0.4  164.0
+       1    554.7  555.1         0.4   62.0
+
+tables and the overview picture written to results_known_t120/  (2. suction_HIGH_CONC_4ml_(and_2_times_resuction)_overview.png)
+=== data/3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv
+--- threshold 50
+[io] converting 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv (278 MB) to a binary cache...
+[io] converted 30,830,976 rows in 1.8 s (155 MB/s of CSV)
+File: 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv   rows: 30,830,976   recording length: 616.6 s
+  CSV -> binary conversion (one time):       1.8 s
+  open / convert total:                      1.8 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            1.10 s
+  plateau flags + 15-peak windows:          0.03 s
+  TOTAL:                                     2.9 s
+  analysis speed: 543 seconds of recording per second of computing
+  peak memory: 452 MB
+  peaks found: 2303   valid: 2065   inside plateaus (dropped): 238
+  plateaus found: 6   median height: 198   median width: 51.7 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 36.9 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     11.6  151.4      989          168.6      1325.7      
+       2    311.3  388.5      512          294.6      1939.7      
+       3    510.3  607.2      564          203.4      1208.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     26.4   26.9         0.5  117.0
+       2     55.8   56.2         0.4  462.5
+       2     59.4   60.1         0.7  481.5
+       1     77.4   78.1         0.7   60.0
+       2     89.9   90.4         0.5  271.0
+       1    368.4  369.0         0.6   80.5
+
+tables and the overview picture written to results_known_t50/  (3. suction_HIGH_CONC_2ml_(and_2_times_resuction_overview.png)
+--- threshold 70
+[io] cache found for 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv; skipping conversion
+File: 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv   rows: 30,830,976   recording length: 616.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.81 s
+  plateau flags + 15-peak windows:          0.03 s
+  TOTAL:                                     0.9 s
+  analysis speed: 726 seconds of recording per second of computing
+  peak memory: 468 MB
+  peaks found: 2101   valid: 1865   inside plateaus (dropped): 236
+  plateaus found: 6   median height: 224   median width: 49.7 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 37.0 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     11.6  151.4      893          183.1      1325.7      
+       2    311.3  388.5      474          326.5      1939.7      
+       3    510.3  607.2      498          236.3      1208.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     26.4   26.9         0.5  117.0
+       2     55.8   56.2         0.4  462.5
+       2     59.4   60.1         0.7  481.5
+       1     77.4   78.1         0.7   60.0
+       2     89.9   90.4         0.5  271.0
+       1    368.4  369.0         0.6   80.5
+
+tables and the overview picture written to results_known_t70/  (3. suction_HIGH_CONC_2ml_(and_2_times_resuction_overview.png)
+--- threshold 85
+[io] cache found for 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv; skipping conversion
+File: 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv   rows: 30,830,976   recording length: 616.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.77 s
+  plateau flags + 15-peak windows:          0.03 s
+  TOTAL:                                     0.8 s
+  analysis speed: 762 seconds of recording per second of computing
+  peak memory: 468 MB
+  peaks found: 1991   valid: 1758   inside plateaus (dropped): 233
+  plateaus found: 6   median height: 239   median width: 48.6 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 37.0 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     11.6  151.4      849          190.8      1325.7      
+       2    311.3  388.5      434          353.2      1939.7      
+       3    510.3  606.7      475          251.8      1208.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     26.4   26.9         0.5  117.0
+       2     55.8   56.2         0.4  462.5
+       2     59.4   60.1         0.7  481.5
+       1     77.4   78.1         0.7   60.0
+       2     89.9   90.4         0.5  271.0
+       1    368.4  369.0         0.6   80.5
+
+tables and the overview picture written to results_known_t85/  (3. suction_HIGH_CONC_2ml_(and_2_times_resuction_overview.png)
+--- threshold 120
+[io] cache found for 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv; skipping conversion
+File: 3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv   rows: 30,830,976   recording length: 616.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.76 s
+  plateau flags + 15-peak windows:          0.02 s
+  TOTAL:                                     0.8 s
+  analysis speed: 778 seconds of recording per second of computing
+  peak memory: 459 MB
+  peaks found: 1729   valid: 1509   inside plateaus (dropped): 220
+  plateaus found: 6   median height: 285   median width: 43.2 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 37.0 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     11.6  151.4      712          222.6      1325.7      
+       2    311.3  388.5      392          393.3      1939.7      
+       3    510.3  606.7      405          316.5      1208.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     26.4   26.9         0.5  117.0
+       2     55.8   56.2         0.4  462.5
+       2     59.4   60.1         0.7  481.5
+       1     77.4   78.1         0.7   60.0
+       2     89.9   90.4         0.5  271.0
+       1    368.4  369.0         0.6   80.5
+
+tables and the overview picture written to results_known_t120/  (3. suction_HIGH_CONC_2ml_(and_2_times_resuction_overview.png)
+=== data/4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv
+--- threshold 50
+[io] converting 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv (192 MB) to a binary cache...
+[io] converted 21,266,432 rows in 1.2 s (159 MB/s of CSV)
+File: 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv   rows: 21,266,432   recording length: 425.3 s
+  CSV -> binary conversion (one time):       1.2 s
+  open / convert total:                      1.2 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.50 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     1.7 s
+  analysis speed: 818 seconds of recording per second of computing
+  peak memory: 453 MB
+  peaks found: 893   valid: 893   inside plateaus (dropped): 0
+  plateaus found: 2   median height: 247   median width: 30.0 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 35.9 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     17.5  101.2      391          282.5      2132.8      
+       2    185.3  271.2      227          255.3      1132.3      
+       3    358.2  420.0      275          195.8      1189.5      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     86.1   86.5         0.4   54.5
+       1     88.4   89.4         1.0   95.5
+
+tables and the overview picture written to results_known_t50/  (4. suction_HIGH_CONC_1ml_(and_2_times_resuction)_overview.png)
+--- threshold 70
+[io] cache found for 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv; skipping conversion
+File: 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv   rows: 21,266,432   recording length: 425.3 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.52 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.5 s
+  analysis speed: 785 seconds of recording per second of computing
+  peak memory: 410 MB
+  peaks found: 804   valid: 804   inside plateaus (dropped): 0
+  plateaus found: 2   median height: 275   median width: 29.3 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 36.3 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     17.5  100.5      355          322.0      2132.8      
+       2    186.4  271.2      206          276.9      1132.3      
+       3    358.2  420.0      243          220.2      1189.5      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     86.1   86.5         0.4   54.5
+       1     88.4   89.4         1.0   95.5
+
+tables and the overview picture written to results_known_t70/  (4. suction_HIGH_CONC_1ml_(and_2_times_resuction)_overview.png)
+--- threshold 85
+[io] cache found for 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv; skipping conversion
+File: 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv   rows: 21,266,432   recording length: 425.3 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.50 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.5 s
+  analysis speed: 825 seconds of recording per second of computing
+  peak memory: 400 MB
+  peaks found: 756   valid: 756   inside plateaus (dropped): 0
+  plateaus found: 2   median height: 289   median width: 29.3 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 36.3 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     17.5  100.5      335          335.8      2132.8      
+       2    186.4  271.2      199          285.8      1132.3      
+       3    358.2  420.0      222          238.8      1189.5      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     86.1   86.5         0.4   54.5
+       1     88.4   89.4         1.0   95.5
+
+tables and the overview picture written to results_known_t85/  (4. suction_HIGH_CONC_1ml_(and_2_times_resuction)_overview.png)
+--- threshold 120
+[io] cache found for 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv; skipping conversion
+File: 4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv   rows: 21,266,432   recording length: 425.3 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.01 s
+  detection + per-peak features:            0.57 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.6 s
+  analysis speed: 723 seconds of recording per second of computing
+  peak memory: 410 MB
+  peaks found: 672   valid: 672   inside plateaus (dropped): 0
+  plateaus found: 2   median height: 321   median width: 29.0 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 36.4 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     17.5  100.3      305          371.8      2132.8      
+       2    186.4  271.2      176          308.5      1132.3      
+       3    358.2  411.1      191          275.7      1189.5      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     86.1   86.5         0.4   54.5
+       1     88.4   89.4         1.0   95.5
+
+tables and the overview picture written to results_known_t120/  (4. suction_HIGH_CONC_1ml_(and_2_times_resuction)_overview.png)
+=== data/5. suction_HIGH_CONC_1ml_and_no_resuction.csv
+--- threshold 50
+[io] converting 5. suction_HIGH_CONC_1ml_and_no_resuction.csv (32 MB) to a binary cache...
+[io] converted 3,514,112 rows in 0.2 s (158 MB/s of CSV)
+File: 5. suction_HIGH_CONC_1ml_and_no_resuction.csv   rows: 3,514,112   recording length: 70.3 s
+  CSV -> binary conversion (one time):       0.2 s
+  open / convert total:                      0.2 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.11 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.3 s
+  analysis speed: 606 seconds of recording per second of computing
+  peak memory: 299 MB
+  peaks found: 355   valid: 355   inside plateaus (dropped): 0
+  plateaus found: 1   median height: 186   median width: 54.2 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      7.6   63.3      355          185.8      1626.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     58.7   59.6         0.9  137.0
+
+tables and the overview picture written to results_known_t50/  (5. suction_HIGH_CONC_1ml_and_no_resuction_overview.png)
+--- threshold 70
+[io] cache found for 5. suction_HIGH_CONC_1ml_and_no_resuction.csv; skipping conversion
+File: 5. suction_HIGH_CONC_1ml_and_no_resuction.csv   rows: 3,514,112   recording length: 70.3 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.1 s
+  analysis speed: 639 seconds of recording per second of computing
+  peak memory: 309 MB
+  peaks found: 302   valid: 302   inside plateaus (dropped): 0
+  plateaus found: 1   median height: 228   median width: 48.0 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      7.6   63.3      302          228.3      1626.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     58.7   59.6         0.9  137.0
+
+tables and the overview picture written to results_known_t70/  (5. suction_HIGH_CONC_1ml_and_no_resuction_overview.png)
+--- threshold 85
+[io] cache found for 5. suction_HIGH_CONC_1ml_and_no_resuction.csv; skipping conversion
+File: 5. suction_HIGH_CONC_1ml_and_no_resuction.csv   rows: 3,514,112   recording length: 70.3 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.1 s
+  analysis speed: 648 seconds of recording per second of computing
+  peak memory: 310 MB
+  peaks found: 276   valid: 276   inside plateaus (dropped): 0
+  plateaus found: 1   median height: 252   median width: 47.7 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      7.6   63.3      276          252.1      1626.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     58.7   59.6         0.9  137.0
+
+tables and the overview picture written to results_known_t85/  (5. suction_HIGH_CONC_1ml_and_no_resuction_overview.png)
+--- threshold 120
+[io] cache found for 5. suction_HIGH_CONC_1ml_and_no_resuction.csv; skipping conversion
+File: 5. suction_HIGH_CONC_1ml_and_no_resuction.csv   rows: 3,514,112   recording length: 70.3 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.1 s
+  analysis speed: 640 seconds of recording per second of computing
+  peak memory: 312 MB
+  peaks found: 245   valid: 245   inside plateaus (dropped): 0
+  plateaus found: 1   median height: 291   median width: 48.2 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      8.3   59.7      245          290.6      1626.6      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       1     58.7   59.6         0.9  137.0
+
+tables and the overview picture written to results_known_t120/  (5. suction_HIGH_CONC_1ml_and_no_resuction_overview.png)
+=== data/6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv
+--- threshold 50
+[io] converting 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv (58 MB) to a binary cache...
+[io] converted 6,428,160 rows in 0.4 s (156 MB/s of CSV)
+File: 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv   rows: 6,428,160   recording length: 128.6 s
+  CSV -> binary conversion (one time):       0.4 s
+  open / convert total:                      0.4 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.22 s
+  plateau flags + 15-peak windows:          0.02 s
+  TOTAL:                                     0.6 s
+  analysis speed: 529 seconds of recording per second of computing
+  peak memory: 319 MB
+  peaks found: 1551   valid: 1310   inside plateaus (dropped): 241
+  plateaus found: 2   median height: 123   median width: 158.5 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.3   98.6     1310          123.0       972.2      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     47.5   48.0         0.5  105.0
+       2     66.9   67.7         0.8  219.5
+
+tables and the overview picture written to results_known_t50/  (6. suction_MIDDLE_CONC_3ml_(and_no_resuction)_overview.png)
+--- threshold 70
+[io] cache found for 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv; skipping conversion
+File: 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv   rows: 6,428,160   recording length: 128.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.23 s
+  plateau flags + 15-peak windows:          0.02 s
+  TOTAL:                                     0.3 s
+  analysis speed: 523 seconds of recording per second of computing
+  peak memory: 336 MB
+  peaks found: 1313   valid: 1076   inside plateaus (dropped): 237
+  plateaus found: 2   median height: 156   median width: 167.0 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.6   98.6     1076          155.5       972.2      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     47.5   48.0         0.5  105.0
+       2     66.9   67.7         0.8  219.5
+
+tables and the overview picture written to results_known_t70/  (6. suction_MIDDLE_CONC_3ml_(and_no_resuction)_overview.png)
+--- threshold 85
+[io] cache found for 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv; skipping conversion
+File: 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv   rows: 6,428,160   recording length: 128.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.22 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.2 s
+  analysis speed: 537 seconds of recording per second of computing
+  peak memory: 329 MB
+  peaks found: 1152   valid: 919   inside plateaus (dropped): 233
+  plateaus found: 2   median height: 162   median width: 175.8 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.6   98.6      919          162.2       972.2      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     47.5   48.0         0.5  105.0
+       2     66.9   67.7         0.8  219.5
+
+tables and the overview picture written to results_known_t85/  (6. suction_MIDDLE_CONC_3ml_(and_no_resuction)_overview.png)
+--- threshold 120
+[io] cache found for 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv; skipping conversion
+File: 6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv   rows: 6,428,160   recording length: 128.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.20 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.2 s
+  analysis speed: 605 seconds of recording per second of computing
+  peak memory: 331 MB
+  peaks found: 807   valid: 669   inside plateaus (dropped): 138
+  plateaus found: 2   median height: 182   median width: 200.0 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.6   98.6      669          182.4       972.2      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     47.5   48.0         0.5  105.0
+       2     66.9   67.7         0.8  219.5
+
+tables and the overview picture written to results_known_t120/  (6. suction_MIDDLE_CONC_3ml_(and_no_resuction)_overview.png)
+=== data/7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv
+--- threshold 50
+[io] converting 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv (133 MB) to a binary cache...
+[io] converted 14,729,472 rows in 0.8 s (158 MB/s of CSV)
+File: 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv   rows: 14,729,472   recording length: 294.6 s
+  CSV -> binary conversion (one time):       0.8 s
+  open / convert total:                      0.8 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.40 s
+  plateau flags + 15-peak windows:          0.03 s
+  TOTAL:                                     1.3 s
+  analysis speed: 683 seconds of recording per second of computing
+  peak memory: 394 MB
+  peaks found: 1215   valid: 1014   inside plateaus (dropped): 201
+  plateaus found: 2   median height: 77   median width: 70.4 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 32.8 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     14.3   97.8      700           74.4       776.7      
+       2    199.6  275.9      314           82.0       355.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     41.9   42.3         0.4  357.2
+       2     87.9   88.7         0.8  154.5
+
+tables and the overview picture written to results_known_t50/  (7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction)_overview.png)
+--- threshold 70
+[io] cache found for 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv; skipping conversion
+File: 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv   rows: 14,729,472   recording length: 294.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.38 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.4 s
+  analysis speed: 739 seconds of recording per second of computing
+  peak memory: 362 MB
+  peaks found: 786   valid: 602   inside plateaus (dropped): 184
+  plateaus found: 2   median height: 102   median width: 53.7 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 41.0 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.4   93.5      394          102.0       776.7      
+       2    199.6  275.9      208           97.2       355.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     41.9   42.3         0.4  357.2
+       2     87.9   88.7         0.8  154.5
+
+tables and the overview picture written to results_known_t70/  (7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction)_overview.png)
+--- threshold 85
+[io] cache found for 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv; skipping conversion
+File: 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv   rows: 14,729,472   recording length: 294.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.36 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.4 s
+  analysis speed: 780 seconds of recording per second of computing
+  peak memory: 355 MB
+  peaks found: 597   valid: 418   inside plateaus (dropped): 179
+  plateaus found: 2   median height: 119   median width: 47.3 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 41.0 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.4   93.5      275          118.1       776.7      
+       2    199.6  275.9      143          125.8       355.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     41.9   42.3         0.4  357.2
+       2     87.9   88.7         0.8  154.5
+
+tables and the overview picture written to results_known_t85/  (7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction)_overview.png)
+--- threshold 120
+[io] cache found for 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv; skipping conversion
+File: 7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv   rows: 14,729,472   recording length: 294.6 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.35 s
+  plateau flags + 15-peak windows:          0.00 s
+  TOTAL:                                     0.4 s
+  analysis speed: 809 seconds of recording per second of computing
+  peak memory: 362 MB
+  peaks found: 381   valid: 205   inside plateaus (dropped): 176
+  plateaus found: 2   median height: 157   median width: 42.7 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (quiet gap of more than 46.8 s, chosen automatically):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     15.4   93.5      128          150.5       776.7      
+       2    199.6  275.9       77          164.9       355.3      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     41.9   42.3         0.4  357.2
+       2     87.9   88.7         0.8  154.5
+
+tables and the overview picture written to results_known_t120/  (7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction)_overview.png)
+=== data/8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv
+--- threshold 50
+[io] converting 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv (31 MB) to a binary cache...
+[io] converted 3,444,736 rows in 0.2 s (155 MB/s of CSV)
+File: 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv   rows: 3,444,736   recording length: 68.9 s
+  CSV -> binary conversion (one time):       0.2 s
+  open / convert total:                      0.2 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.11 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.3 s
+  analysis speed: 578 seconds of recording per second of computing
+  peak memory: 288 MB
+  peaks found: 519   valid: 387   inside plateaus (dropped): 132
+  plateaus found: 1   median height: 105   median width: 132.4 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     12.8   54.4      387          104.6       854.7      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     39.6   40.2         0.6  102.5
+
+tables and the overview picture written to results_known_t50/  (8. suction_MIDDLE_CONC_1ml_(and_no_resuction)_overview.png)
+--- threshold 70
+[io] cache found for 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv; skipping conversion
+File: 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv   rows: 3,444,736   recording length: 68.9 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.12 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.1 s
+  analysis speed: 536 seconds of recording per second of computing
+  peak memory: 322 MB
+  peaks found: 410   valid: 284   inside plateaus (dropped): 126
+  plateaus found: 1   median height: 172   median width: 133.9 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     12.8   54.0      284          172.1       854.7      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     39.6   40.2         0.6  102.5
+
+tables and the overview picture written to results_known_t70/  (8. suction_MIDDLE_CONC_1ml_(and_no_resuction)_overview.png)
+--- threshold 85
+[io] cache found for 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv; skipping conversion
+File: 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv   rows: 3,444,736   recording length: 68.9 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.11 s
+  plateau flags + 15-peak windows:          0.00 s
+  TOTAL:                                     0.1 s
+  analysis speed: 591 seconds of recording per second of computing
+  peak memory: 316 MB
+  peaks found: 349   valid: 236   inside plateaus (dropped): 113
+  plateaus found: 1   median height: 211   median width: 135.2 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     12.8   54.0      236          210.8       854.7      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     39.6   40.2         0.6  102.5
+
+tables and the overview picture written to results_known_t85/  (8. suction_MIDDLE_CONC_1ml_(and_no_resuction)_overview.png)
+--- threshold 120
+[io] cache found for 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv; skipping conversion
+File: 8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv   rows: 3,444,736   recording length: 68.9 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.00 s
+  TOTAL:                                     0.1 s
+  analysis speed: 673 seconds of recording per second of computing
+  peak memory: 316 MB
+  peaks found: 185   valid: 175   inside plateaus (dropped): 10
+  plateaus found: 1   median height: 294   median width: 143.9 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     12.8   54.0      175          293.9       854.7      
+
+  Plateaus:
+ channel  start_s  end_s  duration_s  level
+       2     39.6   40.2         0.6  102.5
+
+tables and the overview picture written to results_known_t120/  (8. suction_MIDDLE_CONC_1ml_(and_no_resuction)_overview.png)
+=== data/9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv
+--- threshold 50
+[io] converting 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv (32 MB) to a binary cache...
+[io] converted 3,600,768 rows in 0.2 s (159 MB/s of CSV)
+File: 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv   rows: 3,600,768   recording length: 72.0 s
+  CSV -> binary conversion (one time):       0.2 s
+  open / convert total:                      0.2 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.01 s
+  TOTAL:                                     0.3 s
+  analysis speed: 674 seconds of recording per second of computing
+  peak memory: 291 MB
+  peaks found: 338   valid: 338   inside plateaus (dropped): 0
+  plateaus found: 0   median height: 87   median width: 83.5 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      6.9   61.4      338           87.2       428.9      
+
+tables and the overview picture written to results_known_t50/  (9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2))_overview.png)
+--- threshold 70
+[io] cache found for 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv; skipping conversion
+File: 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv   rows: 3,600,768   recording length: 72.0 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.00 s
+  TOTAL:                                     0.1 s
+  analysis speed: 676 seconds of recording per second of computing
+  peak memory: 304 MB
+  peaks found: 210   valid: 210   inside plateaus (dropped): 0
+  plateaus found: 0   median height: 127   median width: 79.7 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      8.3   61.3      210          127.4       428.9      
+
+tables and the overview picture written to results_known_t70/  (9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2))_overview.png)
+--- threshold 85
+[io] cache found for 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv; skipping conversion
+File: 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv   rows: 3,600,768   recording length: 72.0 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.10 s
+  plateau flags + 15-peak windows:          0.00 s
+  TOTAL:                                     0.1 s
+  analysis speed: 699 seconds of recording per second of computing
+  peak memory: 302 MB
+  peaks found: 175   valid: 175   inside plateaus (dropped): 0
+  plateaus found: 0   median height: 133   median width: 89.5 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1      8.3   61.3      175          132.7       428.9      
+
+tables and the overview picture written to results_known_t85/  (9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2))_overview.png)
+--- threshold 120
+[io] cache found for 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv; skipping conversion
+File: 9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv   rows: 3,600,768   recording length: 72.0 s
+  open / convert total:                      0.0 s
+  baseline + plateau search:                0.00 s
+  detection + per-peak features:            0.11 s
+  plateau flags + 15-peak windows:          0.00 s
+  TOTAL:                                     0.1 s
+  analysis speed: 641 seconds of recording per second of computing
+  peak memory: 303 MB
+  peaks found: 119   valid: 119   inside plateaus (dropped): 0
+  plateaus found: 0   median height: 158   median width: 107.5 ms
+
+  Class limits: none: fewer than three distinct groups of at least 5 peaks, so peaks are not named
+  Groups of peaks (no clear gap between groups, so one group):
+ segment  t_start  t_end  n_peaks  median_height  max_height class
+       1     14.2   61.3      119          158.5       428.9      
+
+tables and the overview picture written to results_known_t120/  (9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2))_overview.png)

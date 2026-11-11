@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Suction signal viewer</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 14px 18px; color: #1b2a4a; background: #faf9f6; }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  #controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin-bottom: 8px; }
+  label { font-size: 12px; display: flex; flex-direction: column; gap: 3px; color: #4a5568; }
+  input, select, button { font-size: 14px; padding: 5px 8px; border: 1px solid #c9c6bb; border-radius: 6px; background: #fff; }
+  button { cursor: pointer; background: #2f6f5e; color: #fff; border-color: #2f6f5e; }
+  button.secondary { background: #fff; color: #1b2a4a; border-color: #c9c6bb; }
+  #status { font-size: 13px; color: #9a5524; min-height: 18px; }
+  #summary { font-size: 14px; margin: 6px 0 8px; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; background: #fff; }
+  th, td { border-bottom: 1px solid #e3e1d8; padding: 4px 8px; text-align: right; }
+  th:first-child, td:first-child, td.label, th.label { text-align: left; }
+  .high { color: #c0392b; font-weight: 600; } .middle { color: #d98324; font-weight: 600; } .low { color: #2c6fbb; font-weight: 600; } .none { color: #8a8f98; }
+  #note { font-size: 12px; color: #6f7a72; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>Suction signal viewer</h1>
+<div id="controls">
+  <label>File <select id="file"></select></label>
+  <button id="open">Open file</button>
+  <label>Channel <select id="channel"><option value="both">both</option><option value="1">adc1 only</option><option value="2">adc2 only</option></select></label>
+  <label>Start (s) <input id="start" type="number" value="0" step="1" style="width:90px"></label>
+  <label>Length (s) <input id="length" type="number" value="20" min="0.05" step="1" style="width:80px"></label>
+  <button id="prev" class="secondary">&#9664; back</button>
+  <button id="next" class="secondary">next &#9654;</button>
+  <label>Threshold (counts) <input id="thr" type="number" value="85" step="5" style="width:80px"></label>
+  <label>Class limits (low|middle, middle|high): automatic, type both only to override <span><input id="lo" type="number" placeholder="auto" style="width:70px"> <input id="hi" type="number" placeholder="auto" style="width:70px"></span></label>
+  <button id="go">Update</button>
+  <span id="status"></span>
+</div>
+<div id="overview" style="height:170px"></div>
+<div id="main" style="height:430px"></div>
+<div id="bounds" style="font-size:13px;color:#4a5568;margin:2px 0 6px"></div>
+<div id="summary"></div>
+<table id="peaks"><thead><tr><th class="label">class</th><th>time (s)</th><th>height adc2</th><th>height adc1</th><th>width (ms)</th><th>area</th><th>delay (ms)</th><th class="label">note</th></tr></thead><tbody></tbody></table>
+<div id="note">Names (high, middle, low) are worked out automatically when the file has at least three distinct groups of peaks; otherwise every real peak is just "peak". Type both limits only to override. A name describes peak height, which equals the concentration class only for pieces of the same size. Peaks inside a plateau are marked "not a peak". Click the overview to jump to a position.</div>
+
+<script>
+var DUR = 0, PLATEAUS = [];
+var COLORS = {"peak": "#1b2a4a", "high": "#c0392b", "middle": "#d98324", "low": "#2c6fbb", "not a peak": "#8a8f98"};
+function $(id) { return document.getElementById(id); }
+function setStatus(t) { $("status").textContent = t || ""; }
+function num(id) { return parseFloat($(id).value); }
+function qs(o) { return Object.keys(o).map(function (k) { return k + "=" + encodeURIComponent(o[k]); }).join("&"); }
+function showBounds(b, src) {
+  $("bounds").textContent = b ? "Class limits in use: " + b[0].toFixed(0) + " / " + b[1].toFixed(0) + " (" + src + ")" : "Class limits: " + src;
+}
+
+function loadFiles() {
+  fetch("/api/files").then(function (r) { return r.json(); }).then(function (list) {
+    var sel = $("file"); sel.innerHTML = "";
+    list.forEach(function (f) {
+      var o = document.createElement("option");
+      o.value = f.name; o.textContent = f.name + " (" + f.size_mb + " MB" + (f.ready ? "" : ", converts on first open") + ")";
+      sel.appendChild(o);
+    });
+    if (!list.length) setStatus("No CSV files found in the data folder.");
+  });
+}
+
+function openFile() {
+  var f = $("file").value; if (!f) return;
+  setStatus("Opening " + f + " (the first open converts the CSV and can take a while for big files)...");
+  fetch("/api/open?" + qs({ file: f })).then(function (r) { if (!r.ok) throw new Error("open failed"); return r.json(); }).then(function (m) {
+    DUR = m.duration_s; PLATEAUS = m.plateaus;
+    var ov = m.overview, shapes = PLATEAUS.map(function (p) {
+      return { type: "rect", xref: "x", yref: "paper", x0: p.start_s, x1: p.end_s, y0: 0, y1: 1, fillcolor: "rgba(220,0,0,0.25)", line: { width: 0 } };
+    });
+    var traces = [
+      { x: ov.t, y: ov.max1, mode: "lines", line: { width: 0.6, color: "#2c6fbb" }, name: "adc1", hoverinfo: "skip" },
+      { x: ov.t, y: ov.max2, mode: "lines", line: { width: 0.6, color: "#e07b00" }, name: "adc2", yaxis: "y2", hoverinfo: "skip" }
+    ];
+    Plotly.newPlot("overview", traces, {
+      margin: { l: 55, r: 55, t: 22, b: 28 }, showlegend: false, shapes: shapes,
+      title: { text: m.name + ": " + m.duration_s.toFixed(1) + " s, " + m.rows.toLocaleString() + " rows. Red = plateaus. Click to jump.", font: { size: 12 } },
+      yaxis: { title: "adc1" }, yaxis2: { title: "adc2", overlaying: "y", side: "right" }, xaxis: { title: "time (s)" }
+    }, { displayModeBar: false });
+    $("overview").on("plotly_click", function (ev) {
+      var x = ev.points[0].x; $("start").value = Math.max(0, x - num("length") / 2).toFixed(2); update();
+    });
+    $("start").value = 0;
+    setStatus(m.convert_s ? "Converted in " + m.convert_s.toFixed(1) + " s" : "");
+    update();
+  }).catch(function (e) { setStatus("Error: " + e.message); });
+}
+
+function update() {
+  var f = $("file").value; if (!f) return;
+  setStatus("Loading window...");
+  var q = { file: f, start: num("start"), length: num("length"), threshold: num("thr") };
+  if (!isNaN(num("lo")) && !isNaN(num("hi"))) { q.low_max = num("lo"); q.mid_max = num("hi"); }
+  fetch("/api/window?" + qs(q)).then(function (r) { if (!r.ok) throw new Error("window failed"); return r.json(); }).then(draw)
+    .catch(function (e) { setStatus("Error: " + e.message); });
+}
+
+function band(x, mn, mx, color, name, yaxis) {
+  return [
+    { x: x, y: mx, mode: "lines", line: { width: 0.5, color: color }, name: name, yaxis: yaxis, hoverinfo: "skip", showlegend: false },
+    { x: x, y: mn, mode: "lines", line: { width: 0.5, color: color }, fill: "tonexty", fillcolor: color + "55", name: name, yaxis: yaxis, hoverinfo: "skip", showlegend: false }
+  ];
+}
+
+function draw(d) {
+  setStatus("");
+  var ch = $("channel").value, traces = [], layout = { margin: { l: 55, r: 20, t: 24, b: 40 }, xaxis: { title: "time (s)", range: [d.start_s, d.end_s] }, hovermode: "closest" };
+  var show1 = ch === "both" || ch === "1", show2 = ch === "both" || ch === "2";
+  var n = (show1 ? 1 : 0) + (show2 ? 1 : 0);
+  var dom1 = n === 2 ? [0.56, 1] : [0, 1], dom2 = n === 2 ? [0, 0.46] : [0, 1];
+  if (show1) { traces = traces.concat(band(d.t, d.min1, d.max1, "#2c6fbb", "adc1", "y")); layout.yaxis = { title: "adc1", domain: dom1 }; }
+  if (show2) { traces = traces.concat(band(d.t, d.min2, d.max2, "#e07b00", "adc2", show1 ? "y2" : "y")); if (show1) layout.yaxis2 = { title: "adc2", domain: dom2, anchor: "x" }; else layout.yaxis = { title: "adc2", domain: dom2 }; }
+  var groups = {};
+  d.peaks.forEach(function (p) {
+    (groups[p.label] = groups[p.label] || []).push(p);
+  });
+  Object.keys(groups).forEach(function (lab) {
+    var ps = groups[lab], c = COLORS[lab] || "#000";
+    var text = ps.map(function (p) { return lab + "<br>t=" + p.time_s + " s<br>height adc2 " + p.height2 + "<br>width " + p.width_ms + " ms" + (p.note ? "<br>" + p.note : ""); });
+    if (show2) traces.push({ x: ps.map(function (p) { return p.time_s; }), y: ps.map(function (p) { return p.y2; }), mode: "markers", marker: { size: 9, color: c, symbol: ps.map(function (p) { return p.confirmed ? "triangle-down" : "x"; }) }, name: lab, text: text, hoverinfo: "text", yaxis: show1 ? "y2" : "y" });
+    else traces.push({ x: ps.map(function (p) { return p.time_s; }), y: ps.map(function (p) { return p.y1; }), mode: "markers", marker: { size: 9, color: c, symbol: "triangle-down" }, name: lab, text: text, hoverinfo: "text", yaxis: "y" });
+  });
+  layout.shapes = d.plateaus.map(function (p) {
+    return { type: "rect", xref: "x", yref: "paper", x0: p.start_s, x1: p.end_s, y0: p.channel === 1 && n === 2 ? 0.56 : 0, y1: p.channel === 1 || n === 1 ? 1 : 0.46, fillcolor: "rgba(220,0,0,0.18)", line: { width: 0 } };
+  });
+  layout.legend = { orientation: "h", y: 1.12 };
+  Plotly.newPlot("main", traces, layout, { responsive: true });
+
+  var counts = { "peak": 0, "high": 0, "middle": 0, "low": 0, "not a peak": 0 };
+  d.peaks.forEach(function (p) { counts[p.label] = (counts[p.label] || 0) + 1; });
+  var named = d.bounds !== null;
+  showBounds(d.bounds, d.bounds_source);
+  var wc = d.median_height === null ? "n/a" : (!named ? "no names, limits not available" : (d.median_height >= d.bounds[1] ? "high" : (d.median_height >= d.bounds[0] ? "middle" : "low")));
+  $("summary").innerHTML = "<b>" + d.start_s.toFixed(2) + " to " + d.end_s.toFixed(2) + " s:</b> " + d.peaks.length + " detections: " +
+    (named ? "<span class='high'>" + counts["high"] + " high</span>, <span class='middle'>" + counts["middle"] + " middle</span>, <span class='low'>" + counts["low"] + " low</span>, " : counts["peak"] + " peaks, ") + "<span class='none'>" + counts["not a peak"] + " not a peak</span>. " +
+    "Median height of the real peaks: " + (d.median_height === null ? "n/a" : d.median_height.toFixed(0)) + " (window class by median: " + wc + "; needs about 15 peaks to be meaningful).";
+  var tb = document.querySelector("#peaks tbody"); tb.innerHTML = "";
+  d.peaks.slice(0, 300).forEach(function (p) {
+    var tr = document.createElement("tr");
+    var cls = p.label === "not a peak" ? "none" : p.label;
+    tr.innerHTML = "<td class='label " + cls + "'>" + p.label + "</td><td>" + p.time_s.toFixed(3) + "</td><td>" + p.height2 + "</td><td>" + p.height1 + "</td><td>" + p.width_ms + "</td><td>" + p.area + "</td><td>" + p.delay_ms + "</td><td class='label'>" + (p.note || "") + "</td>";
+    tb.appendChild(tr);
+  });
+}
+
+$("open").onclick = openFile;
+$("go").onclick = update;
+$("channel").onchange = update;
+$("next").onclick = function () { $("start").value = Math.min(Math.max(0, DUR - num("length")), num("start") + num("length")).toFixed(2); update(); };
+$("prev").onclick = function () { $("start").value = Math.max(0, num("start") - num("length")).toFixed(2); update(); };
+loadFiles();
+</script>
+</body>
+</html>

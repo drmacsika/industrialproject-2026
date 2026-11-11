@@ -1,0 +1,114 @@
+ python -m suctionpeaks convert "data/yourfile.csv"
+    python -m suctionpeaks analyze "data/yourfile.csv"
+    python -m suctionpeaks demo "data/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv" --out demo_results
+    python -m suctionpeaks serve    --data-dir FOLDER_WITH_CSVS
+
+
+### Demo for the data-processing step
+
+    python -m suctionpeaks demo "Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv" ^
+        --plateau-file "GOOD_DATA_2high_middle_low_zero (big pieces).csv" --out demo_results
+
+## Commands cheat sheet
+
+All commands below were run and work. Run them from the project folder with the virtual environment on. Put the
+recordings in `data/`. Put quotes around file names (they contain spaces and brackets).
+
+**Where the results go.** Everything is written under one folder, `results/`, in a folder named after the recording:
+
+    results/<recording name>/t85/       tables and overview picture from analyze (t85 = threshold 85)
+    results/<recording name>/strips/    equal-scale pictures
+    results/<recording name>/demo/      demo figures
+    results/volume/                     volume estimate (all known-volume recordings together)
+
+`--out` changes the root folder (default `results`). The converted copies of the recordings are in `cache/`.
+
+| I want to | Command | What I get |
+|---|---|---|
+| Convert a big CSV once (optional, `analyze` does it by itself) | `python -m suctionpeaks convert "data/FILE.csv"` | a fast binary copy in `cache/`, so later commands start at once |
+| Find the peaks in a recording | `python -m suctionpeaks analyze "data/FILE.csv"` | tables and an overview picture in `results/FILE/t85/`; the terminal shows timing, peak and cluster counts, groups and plateaus |
+| Same with another threshold | `python -m suctionpeaks analyze "data/FILE.csv" --threshold 50` | the same in `results/FILE/t50/` |
+| Pictures I can read (same time span and y range in every panel) | `python -m suctionpeaks.strips "data/FILE.csv" --passes 3` | `results/FILE/strips/`, one picture per suction pass (passes = re-suctions + 1) |
+| Volume estimate from all known-volume recordings | `python -m suctionpeaks.volume` | `results/volume/`: figure, tables and calibration; reads `results/*/t85/` |
+| Volume of one new recording | `python -m suctionpeaks.volume --predict "results/NEW/t85/NEW_peaks.csv" --passes 1` | the estimated volume in ml for each pass |
+| The six demo figures | `python -m suctionpeaks demo "data/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv"` | six figures in `results/<name>/demo/` |
+| Look at a recording in the browser | `python -m suctionpeaks serve --data-dir data` | open http://127.0.0.1:8000 |
+| Mark peaks by hand | `python tools/label_viewer.py "data/FILE.csv" --start 30 --window 10` | `FILE_labels.csv` |
+| Run the tests | `python -m unittest discover -s tests` | a summary of passed and failed tests |
+
+### Typical sequence for the known-volume recordings
+
+    for f in data/[1-9].*.csv; do python -m suctionpeaks analyze "$f"; done
+    python -m suctionpeaks.volume
+
+The first line analyses the nine recordings (file 1 is 7.6 GB; its first conversion takes about a minute, then the cache
+is used). The second line makes the volume estimate in `results/volume/`.
+
+### Which command reads what
+
+| Command | Reads | Uses the cache? |
+|---|---|---|
+| `convert` | the CSV | writes it |
+| `analyze`, `strips`, `demo`, `serve` | the CSV | yes: converts on first use, then reuses it (as long as the CSV is unchanged) |
+| `volume` | only the `*_peaks.csv` tables from `analyze` | no, it never opens a recording |
+| `tools/label_viewer.py` | the CSV | its own separate converted file, next to where you run it |
+
+## Tumours and other materials
+
+A calibration made on one material does not carry over to another. On our data the phantom line applied to the tumour
+recordings reads 35 to 40 percent low, because their peaks are weaker and wider. So each material gets its own line,
+made from recordings of that material with known amounts.
+
+1. Put the recordings in a folder and give them a `.csv` ending. The program treats a file without `.csv` as an
+   already converted binary file. If the names have no ending, make links (nothing is copied or renamed):
+
+       for f in tumour_data/high_*; do case "$f" in *.csv) ;; *) [ -e "$f.csv" ] || ln -s "$(basename "$f")" "$f.csv";; esac; done
+
+2. Analyse them:
+
+       for f in tumour_data/*.csv; do python -m suctionpeaks analyze "$f"; done
+
+3. Write a small table of the known samples, one row per recording (`tumour_samples.csv` in the project folder):
+
+       file,material,amount,unit,sample
+       high_1gr_1,tumour,1,g,1gr_1
+       high_1gr_1_resuc,tumour,1,g,1gr_1
+
+   `sample` ties together the recordings of one physical sample (suction and re-suction). They are always left out
+   together when the error is measured.
+
+4. Calibrate:
+
+       python -m suctionpeaks.volume --samples tumour_samples.csv
+
+   This writes `results/volume_tumour/` (figure, tables, calibration). If `results/volume/volume_calibration.json`
+   exists, it also shows the phantom line applied to the same recordings.
+
+5. Estimate a new tumour from its recordings (for example suction and re-suction):
+
+       python -m suctionpeaks.volume --predict results/NEW/t85/NEW_peaks.csv --predict results/NEW_resuc/t85/NEW_resuc_peaks.csv --material tumour
+
+What it shows (tumours, high concentration, threshold 85, 5 samples): with one whole sample left out each time, the
+error is about 0.17 to 0.21 g (worst 0.26 to 0.35 g). This holds only for the same kind of tissue recorded with the
+same settings, and only inside the calibrated range (1 to 3 g).
+
+## Reading the results (plain language)
+
+Every calibration run ends with one plain sentence ("In plain words: ...") and writes `report.html` next to the figure:
+a one-page report that opens in any browser, can be sent as one file and printed. Every estimate of a new recording ends
+with a RESULT block that says the number, how far off it can be, whether it lies inside the calibrated range, and a
+cross-check:
+
+    ======================================================================
+    RESULT
+      Estimated tumour amount: 2.0 g
+      Likely between 1.8 and 2.2 g (typical error of this method: 0.17 g; largest error in our tests: 0.26 g).
+      Based on 2 recordings: high_2gr (141 peak clusters), high_2gr_resuc (131 peak clusters).
+      Inside the range we calibrated (1 to 3 g): yes.
+      Cross-check with the other ways of measuring: 2.2 g (peak heights) and 2.2 g (heights and flow speed).
+      Valid only for the same kind of tumour recorded with the same settings.
+    ======================================================================
+
+For tumours the block is also saved as `estimate_<recording>.txt` in `results/volume_tumour/`. A calibration file made
+before this feature existed has no error figures; run the calibration once again
+(`python -m suctionpeaks.volume` and `python -m suctionpeaks.volume --samples tumour_samples.csv`).
