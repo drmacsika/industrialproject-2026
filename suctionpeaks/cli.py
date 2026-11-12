@@ -58,12 +58,14 @@ class AnalysisStopped(Exception):
     """The analysis of one recording stopped. The message is written for the person running the program."""
 
 
-def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir: str = "cache", log=print):
+def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir: str = "cache", log=print,
+                   progress=None):
     """Analyse one recording and write its tables, overview picture and summary to out_dir, with names <stem>_*.
 
     This is the analyze command's code path; the run command uses it too (with the manifest id as stem).
     Returns (Result, path of the picture or a note why it was skipped). Raises AnalysisStopped when out_dir holds
-    results of a different recording or when the file cannot be read as a recording; nothing is written then."""
+    results of a different recording or when the file cannot be read as a recording; nothing is written then.
+    progress: optional, called with the part of the detection that is done (0 to 1), as in pipeline.analyze."""
     from .io import RecordingError
     from .pipeline import analyze
 
@@ -71,7 +73,7 @@ def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir
     if message:
         raise AnalysisStopped(message)
     try:
-        res = analyze(file, params, cache_dir, log)
+        res = analyze(file, params, cache_dir, log, progress=progress)
     except RecordingError as e:
         raise AnalysisStopped(str(e)) from e
     os.makedirs(out_dir, exist_ok=True)
@@ -89,6 +91,39 @@ def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir
     with open(os.path.join(out_dir, f"{stem}_summary.json"), "w") as f:
         json.dump({**res.summary(), "timings": res.timings}, f, indent=1)
     return res, picture
+
+
+LOOPBACK = ("127.0.0.1", "localhost")
+
+
+def _serve(a) -> int:
+    """Start the viewer on 127.0.0.1. With --data-dir and no --manifest: a folder without a manifest, as before."""
+    if a.host not in LOOPBACK:
+        return _stop(f'The viewer listens on 127.0.0.1 only, so other computers cannot reach it (--host "{a.host}" '
+                     f'is not allowed). Leave out --host.')
+    if a.data_dir is not None and a.manifest is not None:
+        return _stop("Use either --manifest or --data-dir, not both.")
+    import uvicorn
+
+    if a.data_dir is not None:
+        if not os.path.isdir(a.data_dir):
+            return _stop(f'Not a folder: "{a.data_dir}".')
+        from .server import create_app
+
+        app = create_app(a.data_dir, a.cache_dir)
+        print(f'Viewer for the folder "{a.data_dir}" (no manifest).')
+    else:
+        manifest = a.manifest or "manifest.csv"
+        if not os.path.exists(manifest):
+            return _stop(f'No manifest at "{manifest}". Make one with: python -m suctionpeaks manifest draft '
+                         f'--data FOLDER, or start the viewer with --data-dir FOLDER.')
+        from .viewer_api import create_viewer
+
+        app = create_viewer(manifest, a.out, a.cache_dir)
+        print(f'Viewer for "{manifest}"; results in "{a.out}".')
+    print(f"Open http://127.0.0.1:{a.port} in your browser (Ctrl+C to stop).")
+    uvicorn.run(app, host="127.0.0.1", port=a.port, log_level="warning")
+    return 0
 
 
 # commands that live in their own module; "python -m suctionpeaks NAME ..." hands the rest of the line to them
@@ -132,11 +167,16 @@ def main(argv=None) -> int:
             s.add_argument("--plateau-file", help="a second recording that contains plateaus, e.g. the 2high big pieces file")
             s.add_argument("--groups", help="custom groups 'name:start-end:expected,...' (default: the Big pieces reference file)")
 
-    v = sub.add_parser("serve", help="start the local web viewer")
-    v.add_argument("--data-dir", default=".", help="folder with CSV files or binary caches")
+    v = sub.add_parser("serve", help="start the local web viewer (open a recording, see the peaks, estimate the "
+                                     "volume, predict a tumour size)")
+    v.add_argument("--manifest", default=None, help="the table of facts (default manifest.csv)")
+    v.add_argument("--out", default="results", help="root results folder (default results)")
+    v.add_argument("--data-dir", default=None, help="older use: list the recordings of this folder without a manifest "
+                                                    "(steps 3 and 4 then need a manifest)")
     v.add_argument("--cache-dir", default="cache")
     v.add_argument("--port", type=int, default=8000)
-    v.add_argument("--host", default="127.0.0.1")
+    v.add_argument("--host", default="127.0.0.1", help="only 127.0.0.1 (or localhost): the viewer is for this "
+                                                       "computer only")
 
     a = ap.parse_args(argv)
 
@@ -179,14 +219,7 @@ def main(argv=None) -> int:
         return 0
 
     if a.cmd == "serve":
-        import uvicorn
-
-        from .server import create_app
-
-        app = create_app(a.data_dir, a.cache_dir)
-        print(f"open http://{a.host}:{a.port} in your browser (Ctrl+C to stop)")
-        uvicorn.run(app, host=a.host, port=a.port, log_level="warning")
-        return 0
+        return _serve(a)
     return 1
 
 

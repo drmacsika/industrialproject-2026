@@ -5,19 +5,25 @@ import threading
 
 import numpy as np
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
 
 from .detect import Params, apply_plateaus, detect_range
 from .io import BLOCK, FS
 from .pipeline import analyze
 from .signal import block_baseline, find_plateaus
 
-STATIC = os.path.join(os.path.dirname(__file__), "static")
 KLASS_NAMES = {"peak": "peak", "high": "high", "middle": "middle", "low": "low", "below threshold": "not a peak"}
 
 
 def create_app(data_dir: str = ".", cache_dir: str = "cache") -> FastAPI:
-    app = FastAPI(title="suctionpeaks viewer")
+    """The viewer for a folder of recordings, without a manifest (serve --data-dir). It has the new page and the
+    old routes /api/files, /api/open and /api/window, which answer as before."""
+    from .viewer_api import create_viewer
+
+    return create_viewer(data_dir=data_dir, cache_dir=cache_dir)
+
+
+def add_legacy_routes(app: FastAPI, data_dir: str = ".", cache_dir: str = "cache") -> FastAPI:
+    """The routes of the first viewer: /api/files (the .csv files of the folder), /api/open and /api/window."""
     state: dict = {}
     lock = threading.Lock()
 
@@ -50,10 +56,6 @@ def create_app(data_dir: str = ".", cache_dir: str = "cache") -> FastAPI:
                 rec = res.recording
                 state[name] = {"rec": rec, "base": block_baseline(rec.blocks), "plateaus": find_plateaus(rec.blocks), "bounds": res.bounds, "source": res.bounds_source}
         return state[name]
-
-    @app.get("/")
-    def index():
-        return FileResponse(os.path.join(STATIC, "index.html"))
 
     @app.get("/api/files")
     def files():

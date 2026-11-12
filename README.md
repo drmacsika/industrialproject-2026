@@ -1,7 +1,7 @@
  python -m suctionpeaks convert "data/yourfile.csv"
     python -m suctionpeaks analyze "data/yourfile.csv"
     python -m suctionpeaks demo "data/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv" --out demo_results
-    python -m suctionpeaks serve    --data-dir FOLDER_WITH_CSVS
+    python -m suctionpeaks serve
 
 
 ### Demo for the data-processing step
@@ -62,6 +62,36 @@ All facts (amounts, concentrations, passes, samples) come from `manifest.csv`, n
    `results/tumour_A/strips/`; the file and the number of passes come from the manifest. `run --pictures` makes them
    for every analysed recording (about 40 seconds for all our recordings).
 
+## The web viewer
+
+    python -m suctionpeaks serve [--manifest manifest.csv] [--out results] [--port 8000]
+
+Then open http://127.0.0.1:8000 in a browser. The viewer works on this computer only (it listens on 127.0.0.1) and
+needs no internet: the plotting library is kept in `suctionpeaks/static/vendor/` (its version, source and checksum are
+in `suctionpeaks/static/vendor/README.md`). Stop it with Ctrl+C. The page has four steps:
+
+1. **Open a recording.** The recordings of `manifest.csv`, with their size and status: "not converted", "ready" or
+   "out of date" (the same check as the program uses for its cache). Open converts a recording the first time (about
+   1 minute for the 7.6 GB file) with a progress bar, finds its peaks and saves them in `results/<id>/t85/`, like
+   `analyze`. When the results are up to date, it only reads them, which takes a few seconds. One job runs at a time.
+   Recordings in the data folders that are not in the manifest are listed with a small form that adds them to the
+   manifest (through `manifest add`; the existing rows are not changed).
+2. **See the peaks.** The whole recording with its suction passes (green) and plateaus (red), and a window that
+   starts at the first peak. Click or drag in the top plot, drag the blue box, use the arrow keys, or the buttons
+   "first peak" and "next pass". The window shows the detections (small dots), the peak clusters (large markers) and
+   a table of the clusters; click a row to centre on it. Changing the threshold finds the peaks again in the window
+   only and never writes anything.
+3. **Estimate the volume.** The calibration report of each group, as written by `run`. The button "Run everything"
+   runs `python -m suctionpeaks run` and shows its log while it runs. The page says when the results are older than
+   the manifest or a recording.
+4. **Predict a tumour size.** Choose a sample and press Predict: the same RESULT block as the `estimate` command,
+   with a figure of the calibration line and the estimate. It writes `results/viewer/predict_<sample>.png` and `.txt`
+   and leaves `results/estimates/` alone.
+
+"All results" opens `results/index.html`. The older use, `python -m suctionpeaks serve --data-dir FOLDER`, still
+lists the recordings of a folder without a manifest (steps 3 and 4 then need a manifest). A test in a real browser:
+`python tools/viewer_smoke.py`; a list of checks by hand: `tools/viewer_checklist.md`.
+
 ## Commands cheat sheet
 
 All commands below were run and work. Run them from the project folder with the virtual environment on. Put the
@@ -92,7 +122,7 @@ It is rebuilt when the recording's size, time or content changes; a different re
 | Volume estimate from all known-volume recordings | `python -m suctionpeaks.volume` | `results/volume/`: figure, tables and calibration; reads `results/*/t85/` |
 | Volume of one new recording | `python -m suctionpeaks.volume --predict "results/NEW/t85/NEW_peaks.csv" --passes 1` | the estimated volume in ml for each pass |
 | The six demo figures | `python -m suctionpeaks demo "data/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv"` | six figures in `results/<name>/demo/` |
-| Look at a recording in the browser | `python -m suctionpeaks serve --data-dir data` | open http://127.0.0.1:8000 |
+| Do the four steps in the browser (open, see the peaks, estimate, predict) | `python -m suctionpeaks serve` | open http://127.0.0.1:8000 (see [The web viewer](#the-web-viewer)) |
 | Mark peaks by hand | `python tools/label_viewer.py "data/FILE.csv" --start 30 --window 10` | `FILE_labels.csv` |
 | Run the tests | `python -m unittest discover -s tests` | a summary of passed and failed tests |
 
