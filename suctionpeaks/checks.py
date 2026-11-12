@@ -19,8 +19,13 @@ The exit code is 0 when there is no FAIL.
                 than 10 percent of its amount
   f sources     rows used to calibrate or estimate whose facts are not confirmed
   g duplicates  two files with the same size and the same first 1 MB
+  h setup       adc1/adc2 height ratio of the cluster heads (setup_guard.py): each calibration recording against the
+                range of the OTHER calibration recordings of its group (leave one out, widened by 25 percent); rows to
+                estimate against the range of all calibration recordings of their group. Groups with fewer than 3
+                calibration recordings are skipped. One INFO line per pair of groups with the same concentration.
 
-Nothing here changes a number: it only reads tables and reuses volume.py, samples.py and detect.auto_gap.
+Nothing here changes a number: it only reads tables and reuses volume.py, samples.py, setup_guard.py and
+detect.auto_gap.
 """
 from __future__ import annotations
 
@@ -38,6 +43,7 @@ import pandas as pd
 from .detect import auto_gap
 from .manifest import REFERENCE, ROLE_TEXT, ManifestError, group_name, read_manifest
 from .samples import evaluate_material
+from .setup_guard import SETUP_MARGIN, direction, outside, recording_setup, reference_range
 from .volume import DEFAULT_GAP_MS, pass_features, read_valid, split_passes
 
 REPLICATE_TOLERANCE = 0.30      # c: each replicate within +/-30 percent of its group's median
@@ -46,6 +52,7 @@ FIT_FACTOR = 2.5                # e: error more than 2.5 x the RMSE of the other
 FIT_MIN_FRACTION = 0.10         # e: ... and more than 10 percent of the sample's amount
 FIT_MIN_SAMPLES = 4             # e: groups with fewer samples are skipped
 DUPLICATE_BYTES = 1 << 20       # g: compare the first 1 MB
+SETUP_MIN_RECORDINGS = 3        # h: groups with fewer calibration recordings are skipped
 
 
 class Line(NamedTuple):
@@ -338,12 +345,76 @@ def check_duplicates(m: pd.DataFrame) -> list:
     return out
 
 
+# ------------------------------------------------------------------ h. setup
+def _ratios_text(items) -> str:
+    return ", ".join(f"{i} {r:.3f}" for i, r in items)
+
+
+def check_setup(m: pd.DataFrame, peaks: dict) -> list:
+    out = []
+    have = m[(m["role"] != REFERENCE) & m["id"].isin([i for i, v in peaks.items() if len(v)])]
+    group_setup = {}
+    for (material, conc), g in have.groupby(["material", "concentration"], sort=False):
+        name = group_name(material, conc)
+        setups = {r: recording_setup(peaks[r]) for r in g["id"]}
+        cal = {r: setups[r] for r in g.loc[g["role"] == "calibrate", "id"] if math.isfinite(setups[r][0])}
+        est = {r: setups[r] for r in g.loc[g["role"] == "estimate", "id"] if math.isfinite(setups[r][0])}
+        if cal:
+            group_setup[(material, conc)] = (float(np.median([x[0] for x in cal.values()])),
+                                             float(np.median([x[1] for x in cal.values()])))
+        if len(cal) < SETUP_MIN_RECORDINGS:
+            out.append(Line("INFO", "h setup", f"{name}: skipped, only {len(cal)} calibration recording(s) with a "
+                            f"channel height ratio (at least {SETUP_MIN_RECORDINGS} are needed)"))
+            continue
+        bad = []
+        for i, (ratio, _) in cal.items():
+            others = [(j, x[0]) for j, x in cal.items() if j != i]
+            lo, hi = reference_range([x for _, x in others])
+            if outside(ratio, (lo, hi)):
+                bad.append(i)
+                out.append(Line("WARN", "h setup", f"{i}: channel height ratio {ratio:.3f} outside the range {lo:.3f} "
+                                f"to {hi:.3f} of the other {name} calibration recordings (margin "
+                                f"{SETUP_MARGIN * 100:.0f} percent; others: {_ratios_text(others)})", (i,)))
+        if not bad:
+            vals = [x[0] for x in cal.values()]
+            out.append(Line("OK", "h setup", f"{name}: {len(cal)} calibration recordings, each inside the range of the "
+                            f"others (channel height ratios {min(vals):.3f} to {max(vals):.3f})"))
+        if est:
+            lo, hi = reference_range([x[0] for x in cal.values()])
+            good = []
+            for i, (ratio, _) in est.items():
+                if outside(ratio, (lo, hi)):
+                    out.append(Line("WARN", "h setup", f"{i} (to estimate): channel height ratio {ratio:.3f} outside the "
+                                    f"range {lo:.3f} to {hi:.3f} of the {name} calibration recordings "
+                                    f"({_ratios_text((j, x[0]) for j, x in cal.items())})", (i,)))
+                else:
+                    good.append(i)
+            if good:
+                out.append(Line("OK", "h setup", f"{name}: {len(good)} recording(s) to estimate inside the range "
+                                f"{lo:.3f} to {hi:.3f} of the calibration recordings "
+                                f"({_ratios_text((i, est[i][0]) for i in good)})"))
+    by_conc = defaultdict(list)
+    for (material, conc), (ratio, delay) in group_setup.items():
+        if conc:
+            by_conc[conc].append((material, ratio, delay))
+    for conc, groups in by_conc.items():
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                (ma, a, da), (mb, b, db) = sorted([groups[i], groups[j]], key=lambda x: -x[1])
+                same = direction(da) == direction(db)
+                out.append(Line("INFO", "h setup", f"{ma}/{conc} channel ratio {a:.2f} against {b:.2f} for {mb}/{conc}; "
+                                f"delay direction {'the same' if same else 'opposite'}"))
+    if not out:
+        out.append(Line("INFO", "h setup", "no recording with a channel height ratio"))
+    return out
+
+
 # ------------------------------------------------------------------ run
 def run_checks(m: pd.DataFrame, results_dir: str, threshold: float, gap_ms: float = DEFAULT_GAP_MS) -> list:
     peaks, unreadable = load_peaks(m, results_dir, threshold)
     return (check_tables(m, peaks, results_dir, threshold, unreadable) + check_passes(m, peaks)
             + check_replicates(m, peaks, gap_ms) + check_level(m, peaks) + check_fit(m, peaks, gap_ms)
-            + check_sources(m) + check_duplicates(m))
+            + check_sources(m) + check_duplicates(m) + check_setup(m, peaks))
 
 
 def format_line(x: Line) -> str:

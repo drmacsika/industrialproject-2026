@@ -32,6 +32,14 @@ What it does
            manifest (a known amount) it prints the known amount, the estimate and the difference;
        (c) manifest add on a byte copy of manifest.csv keeps every existing byte and adds exactly one line, and the
            result is valid; manifest.csv itself is not changed by this check.
+  7. Setup guard (adc1/adc2 height ratio, suctionpeaks/setup_guard.py), into the temporary folder:
+       (a) the estimate of high_3gr on the real manifest has no setup warning;
+       (b) a copy of the manifest where high_2gr and high_2gr_resuc are material phantom, concentration high, with a
+           blank amount and unit and sample "unknown3": unknown3 is estimated with the phantom/high calibration and its
+           RESULT shows the setup warning (ratio near 0.35 against a range of about 0.14 to 0.26) and the NOT RELIABLE
+           headline; the block is printed;
+       (c) in the run of step 5, the tumour/high group report has the setup sentence and the phantom reports do not;
+       (d) the check h lines of the run of step 5 are printed; the phantom groups have no WARN.
 It prints one PASS or FAIL line per check and exits with 1 if any check fails (0 if all pass).
 Nothing is written to results/. The cache in cache/ is only read (as long as the recordings are unchanged); the very
 first run after the file-opener change adds a few fields to each meta.json there, and nothing else.
@@ -104,6 +112,13 @@ HOLDOUT_EXPECTED = {"estimate_clusters": 2.017, "estimate_heights": 2.313, "esti
 NO_GROUP_ID = "golden_tumour_middle"                # a row in a group without a calibration
 NO_GROUP_TEXT = ("no calibration for tumour/middle; calibrated groups: phantom/high, phantom/middle, tumour/high")
 KNOWN_ID, KNOWN_SAMPLE, KNOWN_ESTIMATE = "high_3gr", "3gr", 2.879   # estimate command on a row with a known amount
+# 7. setup guard: these rows become phantom/high rows to estimate (sample SETUP_SAMPLE)
+SETUP_IDS = ("high_2gr", "high_2gr_resuc")
+SETUP_SAMPLE = "unknown3"
+SETUP_RATIO = (0.30, 0.40)                          # the sample's channel height ratio lies in here (about 0.35)
+SETUP_RANGE_LOW, SETUP_RANGE_HIGH = (0.12, 0.16), (0.24, 0.28)   # the phantom/high range is about 0.14 to 0.26
+SETUP_WARNING = "WARNING: this sample's two sensor channels have a different height ratio"
+SETUP_SENTENCE = "These recordings also differ from the phantom recordings in the channel height ratio"
 
 
 class Checks:
@@ -468,6 +483,9 @@ def estimate_checks(checks: Checks, tmp: str) -> None:
     row = {r["sample"]: r for r in read_csv_rows(os.path.join(run_out, "estimates", "estimates.csv"))}.get(KNOWN_SAMPLE, {})
     checks.error(f"estimate command, {KNOWN_ID}: estimate", KNOWN_ESTIMATE,
                  float(row["estimate_clusters"]) if row else None)
+    no_warning = SETUP_WARNING not in text and row.get("setup_differs") == "False"
+    checks.add(no_warning, f"setup (a) estimate {KNOWN_ID}: no setup warning", "no warning, setup_differs False",
+               "as expected" if no_warning else f"setup_differs {row.get('setup_differs')}")
 
     # (c) manifest add on a byte copy (links to the real data folders; the real manifest.csv is never written)
     d = os.path.join(tmp, "add")
@@ -491,6 +509,97 @@ def estimate_checks(checks: Checks, tmp: str) -> None:
     checks.add(one, "manifest add: one new line, same line ending", "1 line", extra.decode(errors="replace").strip()[:60])
     code, _ = run(["-m", "suctionpeaks", "manifest", "validate", "--manifest", copy])
     checks.count("manifest add: the result is valid", 0, code)
+
+
+def setup_checks(checks: Checks, tmp: str) -> None:
+    """7. The setup guard: (b) the unknown3 case on a manifest copy, (c) the group reports and (d) the check h lines of
+    the run of step 5. (a) is in estimate_checks."""
+    import re
+    import shutil
+
+    run_out = os.path.join(tmp, "run")
+    out = os.path.join(tmp, "run_setup")
+    os.makedirs(out)
+    if os.path.isdir(run_out):                       # the analysed tables of step 5: nothing is analysed twice
+        for name in os.listdir(run_out):
+            if name not in ("calibration", "estimates") and os.path.isdir(os.path.join(run_out, name)):
+                shutil.copytree(os.path.join(run_out, name), os.path.join(out, name))
+    with open(os.path.join(ROOT, MANIFEST), newline="", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        fields, rows = reader.fieldnames, list(reader)
+    for r in rows:
+        r["path"] = os.path.join(ROOT, r["path"])           # the copy lives elsewhere: absolute paths
+        if r["id"] in SETUP_IDS:
+            r.update(material="phantom", concentration="high", amount="", unit="", sample=SETUP_SAMPLE)
+    copy = os.path.join(tmp, "manifest_setup.csv")
+    with open(copy, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+    # (b) unknown3 with the phantom/high calibration
+    code, text = run(["-m", "suctionpeaks", "run", "--threshold", str(THRESHOLD), "--out", out, "--manifest", copy])
+    checks.count("setup (b) run on the copy: exit code", 0, code)
+    try:
+        with open(os.path.join(out, "estimates", SETUP_SAMPLE + ".txt"), encoding="utf-8") as f:
+            block = f.read().rstrip("\n")
+    except OSError:
+        block = ""
+    print(f"Setup guard, the {SETUP_SAMPLE} case (phantom/high calibration):")
+    print(block or "(no RESULT block)")
+    row = {r["sample"]: r for r in read_csv_rows(os.path.join(out, "estimates", "estimates.csv"))}.get(SETUP_SAMPLE, {})
+    try:
+        ratio, lo, hi = (float(row[k]) for k in ("setup_ratio", "setup_range_low", "setup_range_high"))
+    except (KeyError, ValueError):
+        ratio = lo = hi = float("nan")
+    checks.add(row.get("group") == "phantom/high", f"setup (b) {SETUP_SAMPLE}: estimated with phantom/high",
+               "phantom/high", str(row.get("group")))
+    checks.add(SETUP_RATIO[0] <= ratio <= SETUP_RATIO[1], f"setup (b) {SETUP_SAMPLE}: channel height ratio",
+               f"{SETUP_RATIO[0]:g} to {SETUP_RATIO[1]:g}", f"{ratio:.3f}")
+    checks.add(SETUP_RANGE_LOW[0] <= lo <= SETUP_RANGE_LOW[1] and SETUP_RANGE_HIGH[0] <= hi <= SETUP_RANGE_HIGH[1],
+               f"setup (b) {SETUP_SAMPLE}: phantom/high range", "about 0.14 to 0.26", f"{lo:.3f} to {hi:.3f}")
+    lines = block.splitlines()
+    headline = lines[2] if len(lines) > 2 else ""
+    checks.add(row.get("setup_differs") == "True" and SETUP_WARNING in block,
+               f"setup (b) {SETUP_SAMPLE}: setup warning", "warning, setup_differs True",
+               f"setup_differs {row.get('setup_differs')}, warning {'shown' if SETUP_WARNING in block else 'missing'}")
+    checks.add(headline.endswith("(NOT RELIABLE: the calibration may not apply)"),
+               f"setup (b) {SETUP_SAMPLE}: NOT RELIABLE headline", "NOT RELIABLE", headline.strip()[:60])
+
+    # (c) the group reports of the real run
+    reports = {}
+    for g in ("tumour_high", "phantom_high", "phantom_middle"):
+        try:
+            with open(os.path.join(run_out, "calibration", g, "report.html"), encoding="utf-8") as f:
+                reports[g] = f.read()
+        except OSError:
+            reports[g] = None
+    has = {g: (t is not None and SETUP_SENTENCE in t) for g, t in reports.items()}
+    checks.add(has["tumour_high"], "setup (c) tumour/high report: setup sentence", "present",
+               "present" if has["tumour_high"] else ("no report" if reports["tumour_high"] is None else "missing"))
+    checks.add(reports["phantom_high"] is not None and reports["phantom_middle"] is not None
+               and not has["phantom_high"] and not has["phantom_middle"],
+               "setup (c) phantom reports: no setup sentence", "absent",
+               "absent" if not (has["phantom_high"] or has["phantom_middle"]) else "present")
+    if reports["tumour_high"]:
+        m = re.search(re.escape(SETUP_SENTENCE) + r"[^<]*", reports["tumour_high"])
+        if m:
+            print("Setup sentence in the tumour/high report: " + m.group(0).replace("&#x27;", "'"))
+
+    # (d) check h lines of the real run
+    try:
+        with open(os.path.join(run_out, "check_report.txt"), encoding="utf-8") as f:
+            report = f.read().splitlines()
+    except OSError:
+        report = []
+    h = [x for x in report if "h setup" in x]
+    print("Check h lines of the run on the real manifest:")
+    for x in h:
+        print("  " + x)
+    phantom_warn = [x for x in h if x.startswith("WARN") and ("phantom/" in x.split("calibration recordings")[0]
+                                                              and "(to estimate)" not in x)]
+    checks.add(bool(h) and not phantom_warn, "setup (d) check h: no WARN for the phantom groups", "none",
+               f"{len(h)} h lines, {len(phantom_warn)} phantom WARN")
 
 
 def main(argv=None) -> int:
@@ -550,6 +659,9 @@ def main(argv=None) -> int:
 
         print("Estimates and manifest add (temporary copies) ...")
         estimate_checks(checks, tmp)
+
+        print("Setup guard (temporary copies) ...")
+        setup_checks(checks, tmp)
 
         print("File opener and cache checks (temporary copies) ...")
         opener_checks(checks, tmp)

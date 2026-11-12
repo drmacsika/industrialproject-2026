@@ -38,12 +38,14 @@ import re
 import sys
 import time
 
+import numpy as np
 import pandas as pd
 
 from .checks import format_line, not_confirmed, run_checks, summary_line
 from .checks import write_report as write_check_report
 from .manifest import REFERENCE, ManifestError, group_name, read_manifest
 from .samples import evaluate_material, make_samples_figure
+from .setup_guard import direction, outside, recording_setup, reference_range
 from .summary import fmt, write_report
 from .volume import DEFAULT_GAP_MS, pass_features, read_valid, split_passes
 
@@ -317,9 +319,10 @@ def make_count_figure(res: pd.DataFrame, by_sample: pd.DataFrame, k: float, name
 def write_group_report(path: str, name: str, material: str, unit: str, g: pd.DataFrame, res: pd.DataFrame,
                        by_sample: pd.DataFrame, calib: dict, accuracy: dict, gap_ms: float, threshold: float,
                        figure: str, sources: list, notes: list, phantom_name: str | None, manifest_path: str,
-                       count_figure: str = "") -> None:
+                       count_figure: str = "", setup_sentence: str = "") -> None:
     """One-page HTML report for a group. Generic: every group-specific fact comes from the manifest.
-    count_figure: the count-against-amount picture, shown second with its sentence."""
+    count_figure: the count-against-amount picture, shown second with its sentence.
+    setup_sentence: added after the sentence about the phantom line (see setup_sentence_for); none by default."""
     n_s, n_a = res["sample"].nunique(), res["volume"].nunique()
     amounts = ", ".join(f"{x:g}" for x in sorted(res["volume"].unique()))
     e = accuracy["n_clu"]
@@ -366,7 +369,7 @@ def write_group_report(path: str, name: str, material: str, unit: str, g: pd.Dat
         pct = (1 - float((by_sample["phantom_n_clu"] / by_sample["true"]).mean())) * 100
         warnings.append(f"The calibration made on the {phantom_name} recordings read these {name} samples about "
                         f"{abs(pct):.0f}% {'low' if pct > 0 else 'high'}. A calibration is only valid for the material "
-                        "it was made on.")
+                        "it was made on." + (f" {setup_sentence}" if setup_sentence else ""))
     limits = ([source_line] if confirmed else []) + [
               f"Valid only for the same kind of {material} recorded with the same settings.",
               f"Calibrated range: {res['volume'].min():g} to {res['volume'].max():g} {unit}. Estimates outside it are "
@@ -383,6 +386,23 @@ def write_group_report(path: str, name: str, material: str, unit: str, g: pd.Dat
                  "estimated without its own sample in the calibration.", table_note=table_note,
                  extra_figures=[("Peak clusters against amount", count_figure,
                                  count_sentence(by_sample, k, unit))])
+
+
+def setup_sentence_for(group_setups, phantom_setups) -> str:
+    """The extra sentence of a group report when the group's median channel height ratio lies outside the reference
+    range of the phantom recordings of the same concentration ('' otherwise). Both arguments: [(ratio, signed delay)]
+    of the calibration recordings."""
+    g = [x for x in group_setups if math.isfinite(x[0])]
+    p = [x for x in phantom_setups if math.isfinite(x[0])]
+    if not g or not p:
+        return ""
+    ratio, phantom_ratio = float(np.median([x[0] for x in g])), float(np.median([x[0] for x in p]))
+    if not outside(ratio, reference_range([x[0] for x in p])):
+        return ""
+    delay_differs = direction(float(np.median([x[1] for x in g]))) != direction(float(np.median([x[1] for x in p])))
+    return (f"These recordings also differ from the phantom recordings in the channel height ratio ({ratio:.2f} against "
+            f"{phantom_ratio:.2f})" + (" and the delay direction" if delay_differs else "")
+            + ", so part of the difference may come from the setup, which is not confirmed.")
 
 
 def calibration_groups(m: pd.DataFrame) -> list:
@@ -405,7 +425,7 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
             except Exception as e:              # a broken table is reported as missing
                 print(f"Note: the peaks table \"{p}\" cannot be read ({type(e).__name__}: {e})")
     manifest_name = os.path.basename(manifest_path)
-    done, skipped, lines = [], [], {}
+    done, skipped, lines, phantom_setups = [], [], {}, {}
     for (material, conc), g in calibration_groups(m):
         if only is not None and (material, conc) not in only:
             continue
@@ -430,8 +450,11 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
                 print(f"Note: no {group_name(PHANTOM, conc)} line in this run, so the comparison with the phantom line "
                       "is left out.")
         res, calib, summary, by_sample = evaluate_material(df)
+        setups = [recording_setup(peaks[r]) for r in g["id"]]
+        setup_sentence = setup_sentence_for(setups, phantom_setups[conc]) if phantom_name and conc in phantom_setups else ""
         if material.lower() == PHANTOM:
             lines[(PHANTOM, conc)] = (name, calib)
+            phantom_setups[conc] = setups
         folder = os.path.join(out, "calibration", group_folder_name(material, conc))
         os.makedirs(folder, exist_ok=True)
         res.round(3).to_csv(os.path.join(folder, "estimates.csv"), index=False)
@@ -464,7 +487,7 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
         try:
             write_group_report(report, name, material, unit, g, res, by_sample, calib, accuracy, gap_ms, threshold,
                                figure, sources, group_notes(g, manifest_name), phantom_name, manifest_path,
-                               count_figure)
+                               count_figure, setup_sentence)
         except Exception as e:                  # the report must never stop the calibration
             print("Note: could not write report.html:", e)
             report = None

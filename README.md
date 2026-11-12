@@ -171,6 +171,9 @@ For tumours the block is also saved as `estimate_<recording>.txt` in `results/vo
 before this feature existed has no error figures; run the calibration once again
 (`python -m suctionpeaks.volume` and `python -m suctionpeaks.volume --samples tumour_samples.csv`).
 
+Setup guard: if a sample's two sensor channels have a height ratio (adc1/adc2) outside the range of its calibration recordings (plus or minus 25 percent), the RESULT block also says "NOT RELIABLE", because it may have been recorded with a different setup (the setup is not confirmed).
+Check h ("setup") in `results/check_report.txt` compares each recording's channel height ratio with the other calibration recordings of its group, and gives one INFO line per pair of groups with the same concentration.
+
 ## Manifest and checks
 
 The facts about each recording (material, concentration, amount, number of passes, which recordings belong to one

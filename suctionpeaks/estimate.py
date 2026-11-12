@@ -11,6 +11,9 @@ The run command uses the same code for every sample whose rows have no amount (r
      delay, are cross-checks.
   3. Level guard: the sample's median peak height against the median of the calibration recordings (the method of
      check d in checks.py). Outside +/-40 percent the RESULT block says that the estimate is not reliable.
+     Setup guard (setup_guard.py): the sample's adc1/adc2 height ratio against the range of the calibration
+     recordings' ratios (widened by 25 percent). Outside it, the RESULT block also says that the estimate is not
+     reliable. A delay direction opposite to every calibration recording only adds an INFO line.
   4. Output: one RESULT block per sample, and in <out>/estimates/: <sample>.txt, estimates.csv, estimate.png and
      report.html.
 
@@ -34,12 +37,15 @@ import pandas as pd
 
 from .checks import LEVEL_TOLERANCE, load_peaks
 from .manifest import REFERENCE, ManifestError, group_name, read_manifest
+from .setup_guard import opposite_to_all, outside, recording_setup, reference_range, sample_ratio
 from .summary import fmt, result_statement, write_report
 from .volume import DEFAULT_GAP_MS, RUNGS, pass_features, split_passes
 
 FEATURES = tuple(f for f, _ in RUNGS)                     # n_clu (headline), sumh_clu, h_over_delay
 CROSS = (("sumh_clu", "peak heights"), ("h_over_delay", "heights and flow speed"))
 NOT_RELIABLE = "NOT RELIABLE: the calibration may not apply"
+DELAY_INFO = ("INFO: The delay direction is opposite to the calibration recordings. This alone does not show a "
+              "different setup: the direction has also flipped between earlier sessions.")
 ESTIMATES_FOLDER = "estimates"
 
 
@@ -57,6 +63,17 @@ def read_calibration(folder: str) -> dict:
     p = os.path.join(folder, "by_sample.csv")
     cal["by_sample"] = pd.read_csv(p, dtype={"sample": str}) if os.path.exists(p) else None
     return cal
+
+
+def setup_warning(ratio: float, low: float, high: float) -> str:
+    return (f"WARNING: this sample's two sensor channels have a different height ratio ({ratio:.3f} for this sample; "
+            f"{low:.3f} to {high:.3f} for the calibration recordings), so it may have been recorded with a different "
+            "setup. The setup is not confirmed.")
+
+
+def setup_of(ids, peaks: dict) -> dict:
+    """{id: (ratio, signed delay)} of the recordings that have a peaks table."""
+    return {i: recording_setup(peaks[i]) for i in ids if i in peaks}
 
 
 def median_level(ids, peaks: dict) -> float:
@@ -104,6 +121,15 @@ def estimate_one(sample: str, rows: pd.DataFrame, peaks: dict, cal: dict, gap_ms
         warnings.append(f"WARNING: this sample's peaks are {abs(1 - ratio) * 100:.0f} percent "
                         f"{'weaker' if ratio < 1 else 'stronger'} than the calibration samples, so the calibration "
                         "may not apply.")
+    cal_setup = setup_of(cal.get("recordings", []), peaks)
+    own_setup = setup_of(list(rows["id"]), peaks)
+    setup_ratio = sample_ratio([r for r, _ in own_setup.values()])
+    setup_low, setup_high = reference_range([r for r, _ in cal_setup.values()])
+    setup_differs = outside(setup_ratio, (setup_low, setup_high))
+    if setup_differs:
+        warnings.append(setup_warning(setup_ratio, setup_low, setup_high))
+    own_delay = float(np.mean([d for _, d in own_setup.values()])) if own_setup else float("nan")
+    infos = [DELAY_INFO] if opposite_to_all(own_delay, [d for _, d in cal_setup.values()]) else []
     notes = []
     confirmed = bool(cal.get("facts_confirmed", True))
     if not confirmed:
@@ -124,7 +150,8 @@ def estimate_one(sample: str, rows: pd.DataFrame, peaks: dict, cal: dict, gap_ms
     block = result_statement(f"{material} amount", unit, est["n_clu"], typical, worst, (a, b), recordings,
                              [(label, est[f]) for f, label in CROSS],
                              f"Valid only for the same kind of {material} recorded with the same settings.",
-                             headline_note=NOT_RELIABLE if level_differs else "", warnings=warnings, notes=notes)
+                             headline_note=NOT_RELIABLE if (level_differs or setup_differs) else "",
+                             warnings=warnings + infos, notes=notes)
     lo, hi = max(0.0, est["n_clu"] - typical), est["n_clu"] + typical
     line = (f"{sample} ({group}): {fmt(est['n_clu'], unit)}, likely {fmt(lo)} to {fmt(hi, unit)}; inside the "
             f"calibrated range: {'yes' if in_range else 'NO'}")
@@ -132,11 +159,14 @@ def estimate_one(sample: str, rows: pd.DataFrame, peaks: dict, cal: dict, gap_ms
         line += f"; known amount {known:g} {unit}".rstrip()
     if level_differs:
         line += " (level differs)"
+    if setup_differs:
+        line += " (setup differs)"
     if not confirmed:
         line += " (facts unconfirmed)"
     return dict(sample=sample, group=group, material=material, unit=unit, ids=list(rows["id"]), estimate=est,
                 clusters_per_pass=per_pass["n_clu"], typical=typical, worst=worst, in_range=in_range,
-                level_ratio=ratio, level_differs=level_differs, confirmed=confirmed, known=known, loo=loo,
+                level_ratio=ratio, level_differs=level_differs, setup_ratio=setup_ratio, setup_range=(setup_low, setup_high),
+                setup_differs=setup_differs, confirmed=confirmed, known=known, loo=loo,
                 block=block, line=line, split_notes=split_notes, warnings=warnings + notes[:1 if not confirmed else 0],
                 cal=cal)
 
@@ -240,7 +270,9 @@ def write_outputs(out: str, results, missing) -> str | None:
                  estimate_heights_delay=r["estimate"]["h_over_delay"], typical_error=r["typical"],
                  largest_error=r["worst"], inside_range=r["in_range"], level_ratio=r["level_ratio"],
                  level_differs=r["level_differs"], facts_unconfirmed=not r["confirmed"],
-                 known_amount=r["known"] if r["known"] is not None else np.nan) for r in results]
+                 known_amount=r["known"] if r["known"] is not None else np.nan,
+                 setup_ratio=r["setup_ratio"], setup_range_low=r["setup_range"][0], setup_range_high=r["setup_range"][1],
+                 setup_differs=r["setup_differs"]) for r in results]
     pd.DataFrame(rows).round(4).to_csv(os.path.join(folder, "estimates.csv"), index=False)
     figure = os.path.join(folder, "estimate.png")
     try:

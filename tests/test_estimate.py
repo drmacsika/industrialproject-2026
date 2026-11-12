@@ -190,7 +190,8 @@ class InsideRun(EstimateProject):
         self.assertEqual(list(self.estimates().columns),
                          ["sample", "group", "recordings", "unit", "estimate_clusters", "estimate_heights",
                           "estimate_heights_delay", "typical_error", "largest_error", "inside_range", "level_ratio",
-                          "level_differs", "facts_unconfirmed", "known_amount"])
+                          "level_differs", "facts_unconfirmed", "known_amount", "setup_ratio", "setup_range_low",
+                          "setup_range_high", "setup_differs"])
         self.assertIn(f'"{os.path.join(folder, "report.html")}"', out)
 
     def test_calibration_numbers_do_not_change_with_estimate_rows(self):
