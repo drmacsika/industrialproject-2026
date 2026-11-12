@@ -47,6 +47,7 @@ NOT_RELIABLE = "NOT RELIABLE: the calibration may not apply"
 DELAY_INFO = ("INFO: The delay direction is opposite to the calibration recordings. This alone does not show a "
               "different setup: the direction has also flipped between earlier sessions.")
 ESTIMATES_FOLDER = "estimates"
+LABEL_MAX = 28                  # longest sample name written beside an estimate in a figure
 
 
 def safe_name(text: str) -> str:
@@ -211,14 +212,24 @@ def print_results(results, missing) -> None:
 
 
 # ------------------------------------------------------------------ files
-def make_estimate_figure(results, path: str) -> None:
-    """One panel per group: the calibration line, the calibration samples and each estimate on the line."""
+def short_label(name: str, limit: int = None) -> str:
+    """A sample name for a label in a figure: at most LABEL_MAX characters, a longer one ends with "..."."""
+    limit = LABEL_MAX if limit is None else limit
+    name = str(name)
+    return name if len(name) <= limit else name[: limit - 3] + "..."
+
+
+def make_estimate_figure(results, path: str) -> list:
+    """One panel per group: the calibration line, the calibration samples and each estimate on the line.
+    Each estimate is labelled above its star and error bar, inside the axes, with its sample name shortened to LABEL_MAX characters
+    (the full name is in the table and the text). The legend is below the plot. Returns the labels drawn."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     groups = list(dict.fromkeys(r["group"] for r in results))
-    fig, axs = plt.subplots(1, len(groups), figsize=(6.2 * len(groups), 5.2), squeeze=False)
+    fig, axs = plt.subplots(1, len(groups), figsize=(6.2 * len(groups), 6.0), squeeze=False)
+    labels = []
     for ax, gname in zip(axs[0], groups):
         rs = [r for r in results if r["group"] == gname]
         cal, unit = rs[0]["cal"], rs[0]["unit"]
@@ -228,28 +239,36 @@ def make_estimate_figure(results, path: str) -> None:
         if bs is not None:
             xs += list(bs["clusters"])
         top = max(xs) * 1.15 if xs else 1.0
+        ys = [top / k] + [r["estimate"]["n_clu"] + r["typical"] for r in rs]
+        if bs is not None:
+            ys += list(bs["true"])
+        y_top = max(ys) * 1.18                         # room for the label above the highest star
         ax.plot([0, top], [0, top / k], "k:", lw=1.6, zorder=1, label=f"calibration line ({k:.0f} clusters per {unit})")
         if bs is not None:
             ax.scatter(bs["clusters"], bs["true"], s=55, color="#2F6F5E", zorder=2, edgecolor="white", linewidth=0.7,
                        label="calibration samples (true amount)")
         for r in rs:
-            y = r["estimate"]["n_clu"]
-            ax.errorbar(r["clusters_per_pass"], y, yerr=r["typical"], fmt="none", ecolor="#C97C3D", capsize=4, zorder=3)
-            ax.scatter([r["clusters_per_pass"]], [y], s=180, marker="*", color="#C97C3D", edgecolor="#1B2A4A",
-                       linewidth=0.6, zorder=4)
-            ax.annotate(r["sample"], (r["clusters_per_pass"], y), xytext=(7, -12), textcoords="offset points",
-                        fontsize=9)
+            x, y = r["clusters_per_pass"], r["estimate"]["n_clu"]
+            ax.errorbar(x, y, yerr=r["typical"], fmt="none", ecolor="#C97C3D", capsize=4, zorder=3)
+            ax.scatter([x], [y], s=180, marker="*", color="#C97C3D", edgecolor="#1B2A4A", linewidth=0.6, zorder=4)
+            label = short_label(r["sample"])
+            ha = "left" if x < 0.25 * top else ("right" if x > 0.75 * top else "center")
+            ax.annotate(label, (x, y + r["typical"]), xytext=(0, 6), textcoords="offset points", ha=ha, va="bottom", fontsize=9,
+                        annotation_clip=True, zorder=5,
+                        bbox=dict(boxstyle="round,pad=0.15", facecolor="white", edgecolor="none", alpha=0.8))
+            labels.append(label)
         ax.scatter([], [], s=180, marker="*", color="#C97C3D", edgecolor="#1B2A4A", label="estimate (bar: typical error)")
         ax.set_xlim(0, top)
-        ax.set_ylim(0, top / k * 1.05)
+        ax.set_ylim(0, y_top)
         ax.grid(alpha=0.3)
         ax.set_title(gname, fontsize=11)
         ax.set_xlabel("peak clusters per suction pass")
         ax.set_ylabel(f"amount, {unit or 'units'}")
-        ax.legend(loc="upper left", fontsize=8)
+        ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2, fontsize=8, frameon=False)
     fig.tight_layout()
-    fig.savefig(path, dpi=130, bbox_inches="tight", pad_inches=0.2)
+    fig.savefig(path, dpi=130, bbox_inches="tight", pad_inches=0.3)
     plt.close(fig)
+    return labels
 
 
 def _yes(x: bool) -> str:

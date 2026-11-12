@@ -1,6 +1,7 @@
-"""The web viewer (suctionpeaks.viewer_api): every route, in a temporary project. The real data, results/ and
-manifest.csv are never touched."""
+"""The web viewer (suctionpeaks.viewer_api): every route, in a temporary project made of synthetic recordings. The real
+data, results/, cache/ and manifest.csv are never touched, and no name or size of the real data is expected here."""
 import contextlib
+import csv
 import glob
 import hashlib
 import io
@@ -24,34 +25,41 @@ from suctionpeaks import estimate as E
 from suctionpeaks import viewer_data as V
 from suctionpeaks.checks import load_peaks
 from suctionpeaks.io import FS, convert_csv
-from suctionpeaks.viewer_api import VIEWER_SOURCE, create_viewer
+from suctionpeaks.viewer_api import FOLDER_REASON, VIEWER_SOURCE, create_viewer, guard_sentence
 from suctionpeaks.viewer_jobs import JobRunner
 from test_estimate import EstimateProject
 
-STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suctionpeaks", "static")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+STATIC = os.path.join(ROOT, "suctionpeaks", "static")
 SIG_PEAKS = [(2.0, 300), (2.02, 200), (3.0, 400), (4.0, 500), (14.0, 300), (15.0, 600), (16.0, 350)]
 SIG_PLATEAU = (8.0, 11.0)
 
 
-def make_signal(path, seconds=20, seed=3):
-    """A recording with two bursts (two passes, 10 s apart), a pair of detections 20 ms apart (one cluster) and a
-    plateau on both channels."""
+def make_signal(path, seconds=20, seed=3, peaks=SIG_PEAKS, plateau=SIG_PLATEAU):
+    """A synthetic recording. By default: two bursts (two passes, 10 s apart), a pair of detections 20 ms apart (one
+    cluster) and a plateau on both channels."""
     rng = np.random.default_rng(seed)
-    n = seconds * FS
+    n = int(seconds * FS)
     t = np.arange(n) / FS
     a1 = 505 + rng.normal(0, 3, n)
     a2 = 675 + rng.normal(0, 3, n)
-    for tp, h in SIG_PEAKS:
+    for tp, h in peaks:
         a2 += h * np.exp(-0.5 * ((t - tp) / 0.0025) ** 2)
         a1 += 0.35 * h * np.exp(-0.5 * ((t - tp - 0.004) / 0.0025) ** 2)
-    m = (t >= SIG_PLATEAU[0]) & (t < SIG_PLATEAU[1])
-    a2[m] += 200 + rng.normal(0, 40, m.sum())
-    a1[m] += 70 + rng.normal(0, 14, m.sum())
+    if plateau:
+        m = (t >= plateau[0]) & (t < plateau[1])
+        a2[m] += 200 + rng.normal(0, 40, m.sum())
+        a1[m] += 70 + rng.normal(0, 14, m.sum())
     arr = np.stack([a1, a2], axis=1).round().astype(np.int16)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", newline="") as f:
         f.write("adc1,adc2\n")
         np.savetxt(f, arr, fmt="%d", delimiter=",")
+
+
+def bursts(starts, n=4, gap=0.3, height=400):
+    """Peaks for make_signal: n peaks gap seconds apart in a burst at each start."""
+    return [(s + i * gap, height + 50 * (i % 3)) for s in starts for i in range(n)]
 
 
 def wait(c, job, timeout=120):
@@ -80,22 +88,32 @@ def tree(root, skip=()):
 
 
 class Viewer(EstimateProject):
-    """A project with a calibrated tumour/high group, a sample to estimate and one real recording ("sig")."""
+    """A project with a tumour/high group of seeded results, a sample to estimate, and three synthetic recordings:
+    "sig" (20 s, two passes), a small one-pass recording and a larger three-pass recording."""
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.signal = os.path.join(cls._shared.name, "sig.csv")
         make_signal(cls.signal)
+        cls.small = os.path.join(cls._shared.name, "small.csv")
+        make_signal(cls.small, seconds=5, seed=5, peaks=bursts([1.5]), plateau=None)
+        cls.large = os.path.join(cls._shared.name, "large.csv")
+        make_signal(cls.large, seconds=60, seed=6, peaks=bursts([5, 25, 45], n=6), plateau=None)
 
     def setUp(self):
         super().setUp()
         self.add_group("tumour", "high", "g", [1, 2, 3], 60, seed=1)
         self.unknown("new_1", events=120, seed=9)
-        os.makedirs(os.path.join(self.root, "rec"), exist_ok=True)
-        shutil.copyfile(self.signal, os.path.join(self.root, "rec", "sig.csv"))
+        self.copy(self.signal, "rec/sig.csv")
         self.row("sig", "rec/sig.csv", material="phantom", conc="low", amount="", unit="ml", passes="2", sample="sig")
         self.write_manifest()
+
+    def copy(self, src, rel):
+        dst = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copyfile(src, dst)
+        return dst
 
     def client(self, **kw):
         self.app = create_viewer(self.manifest, self.out, self.cache)
@@ -105,25 +123,50 @@ class Viewer(EstimateProject):
         code, out, err = self.run_cmd()
         self.assertIn(code, (0, 1), out + err)
 
-    def open_sig(self, c):
-        d = c.post("/api/recordings/sig/open").json()
+    def open_id(self, c, rid):
+        d = c.post(f"/api/recordings/{rid}/open").json()
         if d["ready"]:
             return d["result"]
         j = wait(c, d["job"])
         self.assertEqual(j["state"], "done", j["message"])
         return j["result"]
 
+    def open_sig(self, c):
+        return self.open_id(c, "sig")
+
 
 # -------------------------------------------------------------------- the page
 class Page(unittest.TestCase):
-    def test_page_has_the_four_steps_and_the_intro(self):
+    def html(self):
         with tempfile.TemporaryDirectory() as tmp:
             c = TestClient(create_viewer(data_dir=tmp, cache_dir=os.path.join(tmp, "cache")))
-            html = c.get("/").text
-        for label in ("1 Open a recording", "2 See the peaks", "3 Estimate the volume", "4 Predict a tumour size",
-                      "All results", "This page does four things."):
+            return c.get("/").text
+
+    def test_home_picker_and_three_cards(self):
+        html = self.html()
+        for label in ("Suction signal viewer", "Pick a recording (type to search)", ">Open<",
+                      "Any recording works. The first time one is opened it is converted to a fast copy; after that it "
+                      "opens at once.", "See the peaks", "Estimate the volume", "Predict a tumour size",
+                      "Pick a recording first.", "See more information about this",
+                      "Peaks that overlap are counted as one group, so a person may count more peaks by eye.", "Update all results"):
             self.assertIn(label, html)
-        self.assertIn('href="/results/index.html"', html)
+        self.assertIn('role="combobox"', html)
+        self.assertIn('role="listbox"', html)
+        self.assertIn('aria-expanded="false"', html)
+        self.assertNotIn("Run everything", html)
+
+    def test_picker_and_form_in_the_script(self):
+        with open(os.path.join(STATIC, "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        for part in ('"option"', "aria-activedescendant", "aria-selected", '"ArrowDown"', '"ArrowUp"', '"Enter"',
+                     '"Escape"', '"Tab"', "New files found", "Tell the program about this recording",
+                     "leave empty if unknown: it will be predicted", "How many suction passes",
+                     "The same sample as another recording?", "/prepare?for=", "history.replaceState"):
+            self.assertIn(part, js)
+        with open(os.path.join(STATIC, "style.css"), encoding="utf-8") as f:
+            css = f.read()
+        self.assertIn(":focus-visible", css)
+        self.assertIn("position: sticky", css)
 
     def test_no_internet_needed(self):
         for name in ("index.html", "app.js", "style.css"):
@@ -163,8 +206,37 @@ class Page(unittest.TestCase):
         r = subprocess.run([node, "--check", os.path.join(STATIC, "app.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 
+    def test_no_name_from_our_own_data(self):
+        """The page, the smoke test, the checklist and the viewer section of the README name no recording of the real
+        manifest (ids, samples or file names), so they work the same for anyone's recordings."""
+        path = os.path.join(ROOT, "manifest.csv")
+        if not os.path.exists(path):
+            self.skipTest("no manifest.csv in the project folder")
+        names = set()
+        with open(path, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                names.update({row["id"], row["sample"], V.strip_ending(os.path.basename(row["path"]))})
+        names = {n for n in names if len(n) >= 3 and not n.isdigit()}   # a bare number cannot be searched for
+        texts = {}
+        for p in glob.glob(os.path.join(STATIC, "*")):
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8") as f:
+                    texts[os.path.relpath(p, ROOT)] = f.read()
+        for rel in ("tools/viewer_checklist.md", "tools/viewer_smoke.py"):
+            with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
+                texts[rel] = f.read()
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        start = readme.index("## The web viewer")
+        end = readme.find("\n## ", start + 5)
+        texts["README.md (the web viewer)"] = readme[start:end if end > 0 else None]
+        for where, text in texts.items():
+            for n in names:
+                self.assertIsNone(re.search(r"(?<![A-Za-z0-9_])" + re.escape(n) + r"(?![A-Za-z0-9_])", text),
+                                  f"{where} names \"{n}\" from the real data")
 
-# -------------------------------------------------------------------- 1 open a recording
+
+# -------------------------------------------------------------------- the picker's list
 class Recordings(Viewer):
     def status(self, c, rid):
         return next(r for r in c.get("/api/recordings").json()["recordings"] if r["id"] == rid)
@@ -209,8 +281,18 @@ class Recordings(Viewer):
             f.write(head[:200])
         d = self.client().get("/api/recordings").json()
         self.assertEqual([u["name"] for u in d["unlisted"]], ["no_ending"])
-        self.assertNotIn("real", d["unlisted"][0])                         # no path is sent to the browser
-        self.assertNotIn("path", d["unlisted"][0])
+        u = d["unlisted"][0]
+        self.assertEqual(u["tag"], "not described")
+        for key in ("real", "path", "id"):                                 # no path and no id until it is described
+            self.assertNotIn(key, u)
+        self.assertTrue(u["token"])
+
+    def test_tags_are_material_and_amount(self):
+        c = self.client()
+        tags = {r["id"]: r["tag"] for r in c.get("/api/recordings").json()["recordings"]}
+        self.assertEqual(tags["new_1"], "tumour, amount unknown")
+        self.assertEqual(tags["tumour_high_0_0"], "tumour, 1 g")
+        self.assertEqual(tags["sig"], "phantom, amount unknown")
 
     def test_row_fields(self):
         r = self.status(self.client(), "new_1")
@@ -218,7 +300,33 @@ class Recordings(Viewer):
         self.assertEqual(r["group"], "tumour/high")
         self.assertTrue(r["results_up_to_date"])
 
+    def test_form_choices(self):
+        d = self.client().get("/api/recordings").json()
+        self.assertIn("tumour", d["materials"])
+        self.assertIn("g", d["units"])
+        self.assertIn("new_1", [s["sample"] for s in d["samples"]])
 
+
+class Speed(unittest.TestCase):
+    def test_measured_on_this_computer_or_not_known(self):
+        with tempfile.TemporaryDirectory() as cache:
+            self.assertIsNone(V.conversion_speed(cache))
+            note = V.conversion_note(2_000_000_000, cache)
+            self.assertIn("not converted a recording yet, so the time is not known", note)
+            self.assertNotRegex(note, r"\d+ minute")
+            for i, (mb, secs) in enumerate(((100, 2.0), (300, 2.0), (500, 2.0))):   # 50, 150, 250 MB/s
+                with open(os.path.join(cache, f"r{i}.meta.json"), "w") as f:
+                    json.dump({"convert_seconds": secs, "source": {"size": mb * 1e6}}, f)
+            with open(os.path.join(cache, "fast.meta.json"), "w") as f:              # under 1 s: not counted
+                json.dump({"convert_seconds": 0.2, "source": {"size": 1e9}}, f)
+            self.assertAlmostEqual(V.conversion_speed(cache), 150.0)
+            self.assertEqual(V.conversion_note(int(18e9), cache),
+                             "First time only: about 2 minutes for 18.0 GB (measured on this computer).")
+            self.assertEqual(V.conversion_note(int(3e9), cache),
+                             "First time only: less than a minute for 3.0 GB (measured on this computer).")
+
+
+# -------------------------------------------------------------------- Open
 class OpenJob(Viewer):
     def test_first_open_converts_and_saves_at_85_only(self):
         c = self.client()
@@ -232,6 +340,7 @@ class OpenJob(Viewer):
         self.assertGreater(res["seconds"], 0)
         self.assertIn("(first time only)", res["sentence"])
         self.assertTrue(res["sentence"].startswith("Opened "))
+        self.assertRegex(res["short"], r"^Opened \d+ (KB|MB) in .+ \(first time only\)$")
         self.assertEqual(os.listdir(os.path.join(self.out, "sig")), ["t85"])
         self.assertTrue(os.path.exists(os.path.join(self.out, "sig", "t85", "sig_peaks.csv")))
 
@@ -245,6 +354,7 @@ class OpenJob(Viewer):
         self.assertFalse(res["converted"])
         self.assertFalse(res["saved"])
         self.assertIn("(results already up to date)", res["sentence"])
+        self.assertNotIn("first time", res["short"])
         again = c2.post("/api/recordings/sig/open").json()                # open already: answered at once
         self.assertTrue(again["ready"])
 
@@ -265,6 +375,7 @@ class OpenJob(Viewer):
             self.assertEqual(r.status_code, 409)
             self.assertIn("Another job is running: a long job", r.json()["error"])
             self.assertEqual(c.post("/api/run").status_code, 409)
+            self.assertEqual(c.post("/api/recordings/new_1/prepare", params={"for": "volume"}).status_code, 409)
         finally:
             gate.set()
 
@@ -281,7 +392,7 @@ class OpenJob(Viewer):
         self.assertNotIn("Traceback", j["message"])
 
 
-# -------------------------------------------------------------------- 2 see the peaks
+# -------------------------------------------------------------------- card 2: see the peaks
 class Peaks(Viewer):
     def setUp(self):
         super().setUp()
@@ -307,11 +418,19 @@ class Peaks(Viewer):
         self.assertEqual(o["passes_in_manifest"], 2)
         self.assertEqual(o["counts_note"], "")
 
+    def test_headline_is_the_saved_number_of_peak_clusters(self):
+        o = self.c.get("/api/recordings/sig/overview").json()
+        s = json.load(open(os.path.join(self.out, "sig", "t85", "sig_summary.json")))
+        self.assertEqual(o["headline_count"], s["clusters_valid"])
+        self.assertEqual(o["headline"], f"{s['clusters_valid']} peak groups in this recording")
+        self.assertNotIn("cluster", o["headline"])
+
     def test_counts_note_without_a_summary(self):
         os.remove(os.path.join(self.out, "sig", "t85", "sig_summary.json"))
         o = self.c.get("/api/recordings/sig/overview").json()
         self.assertIsNone(o["counts"])
-        self.assertEqual(o["counts_note"], "No results for this recording yet: press Open in step 1.")
+        self.assertEqual(o["counts_note"], "No results for this recording yet: pick it and press Open.")
+        self.assertEqual(o["headline"], "The number of peak groups is not known yet.")
 
     def test_point_limits_and_lengths(self):
         for length in (120, 0.05):
@@ -366,26 +485,92 @@ class Peaks(Viewer):
     def test_not_open_yet(self):
         r = self.c.get("/api/recordings/new_1/window")
         self.assertEqual(r.status_code, 409)
-        self.assertIn("press Open", r.json()["error"].replace("Press", "press"))
+        self.assertIn("press Open", r.json()["error"])
 
 
-class MarkerLimit(unittest.TestCase):
-    def test_at_most_3000_markers_per_trace(self):
-        class Rec:
-            n, duration = 20 * FS, 20.0
-            data = np.zeros((20 * FS, 2), dtype=np.int16)
-        t = np.linspace(0.001, 19.9, 5000)
-        peaks = pd.DataFrame(dict(time_s=t, height2=100.0, height1=30.0, width_ms=5.0, delay_ms=2.0, valid=True,
-                                  cluster=np.arange(5000), cluster_head=True))
-        base = np.zeros((200, 2))
-        w = V.window(Rec(), base, [], peaks, 0, 20, 85, 2, 85)
-        self.assertEqual(len(w["heads"]["t"]), V.MARKER_LIMIT)
-        self.assertEqual(w["heads"]["total"], 5000)
-        self.assertTrue(any("Showing 3000 of 5000 cluster heads" in x for x in w["caps"]))
-        self.assertEqual(len(w["clusters"]), V.MARKER_LIMIT)
+class SmallAndLarge(Viewer):
+    """A small one-pass recording and a larger recording with three suction passes."""
+
+    def setUp(self):
+        super().setUp()
+        self.copy(self.small, "rec/one_pass.csv")
+        self.copy(self.large, "rec/three_passes.csv")
+        self.row("one_pass", "rec/one_pass.csv", material="phantom", conc="low", unit="ml", passes="1", sample="a")
+        self.row("three_passes", "rec/three_passes.csv", material="phantom", conc="low", unit="ml", passes="3",
+                 sample="b")
+        self.write_manifest()
+
+    def test_each_opens_with_its_passes_and_headline(self):
+        c = self.client()
+        for rid, passes, seconds in (("one_pass", 1, 5.0), ("three_passes", 3, 60.0)):
+            res = self.open_id(c, rid)
+            self.assertAlmostEqual(res["duration_s"], seconds)
+            o = c.get(f"/api/recordings/{rid}/overview").json()
+            self.assertEqual(len(o["passes"]), passes, rid)
+            s = json.load(open(os.path.join(self.out, rid, "t85", f"{rid}_summary.json")))
+            self.assertEqual(o["headline"], V.peaks_headline(s["clusters_valid"]))
+            self.assertGreater(s["clusters_valid"], 0)
+        big = os.path.getsize(os.path.join(self.root, "rec", "three_passes.csv"))
+        self.assertGreater(big, os.path.getsize(os.path.join(self.root, "rec", "one_pass.csv")))
 
 
-# -------------------------------------------------------------------- add to the manifest
+# -------------------------------------------------------------------- a file that is not in the manifest
+class NewFile(Viewer):
+    def setUp(self):
+        super().setUp()
+        self.copy(self.small, "rec/found_later")                          # no ending, no manifest row
+        self.c = self.client()
+        self.token = self.c.get("/api/recordings").json()["unlisted"][0]["token"]
+
+    def open_new(self):
+        d = self.c.post(f"/api/new/{self.token}/open").json()
+        if d["ready"]:
+            return d["result"]
+        j = wait(self.c, d["job"])
+        self.assertEqual(j["state"], "done", j["message"])
+        return j["result"]
+
+    def test_open_and_see_the_peaks_without_writing(self):
+        with open(self.manifest, "rb") as f:
+            manifest = f.read()
+        before = tree(self.root, skip=("cache",))
+        res = self.open_new()
+        self.assertTrue(res["new"])
+        self.assertFalse(res["saved"])
+        o = self.c.get(f"/api/new/{self.token}/overview").json()
+        self.assertGreater(o["headline_count"], 0)
+        self.assertEqual(o["headline"], V.peaks_headline(o["headline_count"]))
+        self.assertEqual(len(o["passes"]), 1)
+        w = self.c.get(f"/api/new/{self.token}/window", params={"start": 1.0, "length": 2.0}).json()
+        self.assertGreater(w["n_clusters"], 0)
+        self.c.get(f"/api/new/{self.token}/window", params={"start": 1.0, "length": 2.0, "threshold": 300})
+        self.assertEqual(tree(self.root, skip=("cache",)), before)        # nothing written for a new file
+        with open(self.manifest, "rb") as f:
+            self.assertEqual(f.read(), manifest)
+
+    def test_tokens_only(self):
+        for url in ("/api/new/" + "0" * 20 + "/open", "/api/new/..%2Fmanifest.csv/open", "/api/new/%2Fetc%2Fpasswd/open"):
+            r = self.c.post(url)
+            self.assertEqual(r.status_code, 404, url)
+            self.assertIn("error", r.json())
+        r = self.c.get(f"/api/new/{self.token}/overview")
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("press Open", r.json()["error"])
+
+    def test_after_the_form_it_has_an_id_and_opens_with_results(self):
+        self.open_new()
+        r = self.c.post("/api/manifest/add", json={"token": self.token, "material": "phantom", "concentration": "low",
+                                                   "unit": "ml", "passes": "1"})
+        self.assertEqual(r.status_code, 200, r.text)
+        rid = r.json()["id"]
+        self.assertEqual(rid, "found_later")
+        self.assertEqual(self.c.get("/api/recordings").json()["unlisted"], [])
+        res = self.open_id(self.c, rid)
+        self.assertTrue(res["saved"])
+        self.assertTrue(os.path.exists(os.path.join(self.out, rid, "t85", f"{rid}_peaks.csv")))
+
+
+# -------------------------------------------------------------------- the form (manifest.add_rows)
 class Add(Viewer):
     def setUp(self):
         super().setUp()
@@ -409,14 +594,25 @@ class Add(Viewer):
         self.assertEqual(now[len(self.original):].count(b"\n"), 1)
         row = next(x for x in self.c.get("/api/recordings").json()["recordings"] if x["id"] == "tumour_B")
         self.assertEqual(row["amount"], "to estimate")
+        self.assertEqual(row["tag"], "tumour, amount unknown")
         self.assertIn(VIEWER_SOURCE, now.decode())
         self.assertEqual(self.c.get("/api/recordings").json()["unlisted"], [])
+
+    def test_the_same_sample_as_another_recording(self):
+        r = self.c.post("/api/manifest/add", json={"token": self.token, "material": "tumour", "concentration": "high",
+                                                   "sample": "new_1"})
+        self.assertEqual(r.status_code, 200, r.text)
+        s = {x["sample"]: x["ids"] for x in self.c.get("/api/recordings").json()["samples"]}
+        self.assertEqual(s["new_1"], ["new_1", "tumour_B"])
 
     def test_a_bad_amount_is_refused_and_nothing_changes(self):
         r = self.c.post("/api/manifest/add", json={"token": self.token, "material": "tumour", "amount": "lots",
                                                    "unit": "g"})
         self.assertEqual(r.status_code, 400)
         self.assertIn("is not a number", r.json()["error"])
+        r = self.c.post("/api/manifest/add", json={"token": self.token, "material": ""})
+        self.assertIn("\"What is it\" is empty", r.json()["error"])
+        self.assertNotIn("--", r.json()["error"])
         with open(self.manifest, "rb") as f:
             self.assertEqual(f.read(), self.original)
 
@@ -438,8 +634,10 @@ class Refusals(Viewer):
         r = c.get("/api/recordings/nope/overview")
         self.assertEqual(r.json()["error"], "There is no recording with the id \"nope\" in the manifest.")
         for url in ("/api/recordings/..%2Fmanifest.csv/overview", "/api/recordings/%2Fetc%2Fpasswd/open",
-                    "/api/recordings/nope/window", "/api/recordings/..%2F..%2Frec%2Fsig.csv/overview"):
-            r = c.post(url) if url.endswith("/open") else c.get(url)
+                    "/api/recordings/nope/window", "/api/recordings/..%2F..%2Frec%2Fsig.csv/overview",
+                    "/api/recordings/..%2Fmanifest.csv/volume", "/api/recordings/%2Fetc%2Fpasswd/predict",
+                    "/api/recordings/..%2Fmanifest.csv/prepare"):
+            r = c.post(url) if url.endswith(("/open", "/predict", "/prepare")) else c.get(url)
             self.assertEqual(r.status_code, 404, url)
             self.assertIn("error", r.json())
             self.assertNotIn("Traceback", r.text)
@@ -448,6 +646,13 @@ class Refusals(Viewer):
             self.assertEqual(r.status_code, 404, url)
             self.assertNotIn("id,path", r.text)
         self.assertEqual(tree(self.root, skip=("cache", "out")), before)
+
+    def test_removed_routes_are_gone(self):
+        c = self.client()
+        for method, url in (("get", "/api/calibration"), ("get", "/api/predict/samples"), ("post", "/api/predict")):
+            r = getattr(c, method)(url)
+            self.assertIn(r.status_code, (404, 405), url)
+            self.assertIn("error", r.json())
 
     def test_unexpected_errors_are_plain(self):
         c = self.client()
@@ -470,67 +675,217 @@ class Refusals(Viewer):
         self.assertEqual(r.status_code, 404)
         self.assertIn("There is no results index yet", r.text)
 
+    def test_a_bad_purpose_is_refused(self):
+        r = self.client().post("/api/recordings/new_1/prepare", params={"for": "../x"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("volume or size", r.json()["error"])
 
-# -------------------------------------------------------------------- 3 estimate the volume
-class Calibration(Viewer):
-    def test_groups_reports_and_age(self):
+
+# -------------------------------------------------------------------- card 3: estimate the volume
+class Volume(Viewer):
+    """A phantom/high group with three passes per recording and the tumour/high group, both calibrated."""
+
+    def setUp(self):
+        super().setUp()
+        self.add_group("phantom", "high", "ml", [1, 2, 3], 100, passes=3, seed=4)
+        self.unknown("blank_ml", material="phantom", conc="high", events=200, passes=3, unit="ml", seed=12)
+        self.write_manifest()
         self.calibrate()
-        c = self.client()
-        d = c.get("/api/calibration").json()
-        g = {x["name"]: x for x in d["groups"]}
-        self.assertTrue(g["tumour/high"]["calibrated"])
-        self.assertTrue(g["tumour/high"]["matches"])
-        self.assertEqual(g["tumour/high"]["report"], "/results/calibration/tumour_high/report.html")
-        self.assertEqual(g["tumour/high"]["missing_figures"], [])
-        r = c.get(g["tumour/high"]["report"])
-        self.assertEqual(r.status_code, 200)
-        self.assertIn("calibration report", r.text)
-        self.assertEqual(d["age"], [])
-        self.assertTrue(d["index"])
-        future = time.time() + 60
-        os.utime(self.manifest, (future, future))
-        age = c.get("/api/calibration").json()["age"]
-        self.assertEqual(len(age), 1)
-        self.assertIn("older than \"manifest.csv\"", age[0])
+        self.c = self.client()
 
-    def test_before_any_run(self):
-        d = self.client().get("/api/calibration").json()
-        self.assertEqual(d["age"], ["There are no results yet. Press Run everything."])
-        self.assertFalse(d["groups"][0]["calibrated"])
-        self.assertIn("not been calibrated yet", d["groups"][0]["reason"])
+    def volume(self, rid):
+        r = self.c.get(f"/api/recordings/{rid}/volume")
+        self.assertEqual(r.status_code, 200, r.text)
+        return r.json()
 
-    def test_run_everything_job(self):
-        c = self.client()
-        d = c.post("/api/run").json()
-        j = wait(c, d["job"], timeout=300)
+    def direct(self, rid, group):
+        from suctionpeaks.manifest import read_manifest
+        m = read_manifest(self.manifest, self.cache)
+        peaks, _ = load_peaks(m, self.out, 85)
+        cal = E.read_calibration(os.path.join(self.out, "calibration", group))
+        return E.estimate_one(rid, m[m["id"] == rid], peaks, cal)
+
+    def test_one_pass_with_a_known_amount(self):
+        d = self.volume("tumour_high_0_0")
+        self.assertEqual(d["state"], "ready")
+        want = self.direct("tumour_high_0_0", "tumour_high")["estimate"]["n_clu"]
+        self.assertAlmostEqual(d["estimate"], want)
+        self.assertEqual(d["sentence"], f"Estimated amount: {E.fmt(want, 'g')}")       # g is not a volume
+        self.assertEqual(d["per_pass"], "")
+        self.assertEqual(d["known_line"], f"Known amount: 1 g; difference: {want - 1:+.2f} g")
+
+    def test_several_passes(self):
+        d = self.volume("phantom_high_1_0")
+        want = self.direct("phantom_high_1_0", "phantom_high")["estimate"]["n_clu"]
+        self.assertTrue(d["sentence"].startswith("Estimated volume: "))
+        self.assertTrue(d["sentence"].endswith(" ml"))
+        self.assertEqual(len(d["per_pass_values"]), 3)
+        self.assertAlmostEqual(float(np.mean(d["per_pass_values"])), want)            # the same arithmetic
+        self.assertEqual(d["per_pass"], "per suction pass: " + ", ".join(E.fmt(x) for x in d["per_pass_values"]) + " ml")
+        self.assertTrue(d["known_line"].startswith("Known amount: 2 ml; difference: "))
+
+    def test_no_amount(self):
+        d = self.volume("blank_ml")
+        self.assertEqual(d["state"], "ready")
+        self.assertEqual(d["known_line"], "")
+        self.assertEqual(len(d["per_pass_values"]), 3)
+
+    def test_more_information(self):
+        m = self.volume("phantom_high_1_0")["more"]
+        self.assertTrue(m["group_sentence"].startswith("phantom/high: "))
+        self.assertEqual(m["report"], "/results/calibration/phantom_high/report.html")
+        self.assertEqual(self.c.get(m["report"]).status_code, 200)
+        self.assertTrue(m["checks"])
+        self.assertTrue(all(re.search(r"(?<![A-Za-z0-9_])phantom_high_1_0(?![A-Za-z0-9_])", x) for x in m["checks"]))
+        self.assertIn("Everything is up to date now", m["update"])
+        self.assertTrue(m["index"])
+
+    def test_a_reference_row_and_a_kind_without_known_amounts(self):
+        self.copy(self.small, "rec/ref.csv")
+        self.row("ref", "rec/ref.csv", material="reference", conc="", amount="", unit="", sample="ref")
+        self.write_manifest()
+        self.assertEqual(self.volume("ref"), {"state": "none", "reason": "This recording is marked as a reference in "
+                         "the list of recordings, so no volume is estimated for it."})
+        d = self.volume("sig")
+        self.assertEqual(d["reason"], "There are no recordings of phantom (low concentration) with a known amount, so "
+                                      "there is nothing to compare this recording with yet.")
+
+    def test_a_group_that_can_never_be_calibrated_says_why_without_a_job(self):
+        self.add_group("tumour", "middle", "g", [2, 2], 60, seed=7)
+        self.unknown("lump", conc="middle", seed=13)
+        self.write_manifest()
+        d = self.volume("lump")
+        self.assertEqual(d["state"], "none")
+        self.assertIn("only one amount (2 g)", d["reason"])
+        self.assertTrue(self.c.post("/api/recordings/lump/prepare", params={"for": "volume"}).json()["ready"])
+
+
+class Checks(unittest.TestCase):
+    def test_check_lines_by_whole_word(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "check_report.txt")
+            with open(p, "w") as f:
+                f.write("Checks of \"m.csv\"\n\n"
+                        "OK    b passes      a_1: 1 declared, 1 found\n"
+                        "WARN  b passes      a_1_again: 1 declared, 2 found\n"
+                        "                    ids: a_1_again\n"
+                        "OK    c replicates  group 2 ml: 2 recordings (a_1 3.0, b 3.1)\n")
+            self.assertEqual(V.check_lines(p, "a_1"), ["OK    b passes      a_1: 1 declared, 1 found",
+                                                      "OK    c replicates  group 2 ml: 2 recordings (a_1 3.0, b 3.1)"])
+            self.assertEqual(V.check_lines(p, "a_1_again"), ["WARN  b passes      a_1_again: 1 declared, 2 found\n"
+                                                            "                    ids: a_1_again"])
+            self.assertEqual(V.check_lines(os.path.join(tmp, "none.txt"), "a_1"), [])
+
+    def test_update_sentence_uses_the_times_of_this_computer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "out")
+            os.makedirs(os.path.join(out, "x", "t85"))
+            with open(os.path.join(out, "x", "t85", "x_summary.json"), "w") as f:
+                json.dump({"timings": {"total_s": 75.0}}, f)
+            cache = os.path.join(tmp, "cache")
+            self.assertIn("Everything is up to date now", V.update_sentence([("x", "x.csv", True)], out, 85, cache))
+            self.assertTrue(V.update_sentence([("x", "x.csv", False)], out, 85, cache)
+                            .endswith("1 recording needs to be read again: usually about 1 min 15 s on this computer."))
+            text = V.update_sentence([("x", "x.csv", False), ("y", os.path.join(tmp, "y.csv"), False)], out, 85,
+                                     cache)
+            self.assertTrue(text.endswith("2 recordings need to be read again: about 1 min 15 s on this computer, plus "
+                                          "1 that has not been timed yet."), text)
+
+
+# -------------------------------------------------------------------- preparing by itself
+class Prepare(Viewer):
+    def setUp(self):
+        super().setUp()
+        self.add_group("phantom", "high", "ml", [1, 2, 3], 80, seed=4)
+        self.write_manifest()
+        self.c = self.client()
+
+    def prepare(self, rid, purpose="volume"):
+        d = self.c.post(f"/api/recordings/{rid}/prepare", params={"for": purpose}).json()
+        if d.get("ready"):
+            return d
+        j = wait(self.c, d["job"])
         self.assertEqual(j["state"], "done", j["message"] + "\n".join(j["log"]))
-        log = "\n".join(j["log"])
-        self.assertIn("SUMMARY", log)
-        self.assertIn("[ 1/", log)
-        self.assertIn(j["result"]["exit_code"], (0, 1))
-        self.assertTrue(os.path.exists(os.path.join(self.out, "index.html")))
-        self.assertTrue(os.path.exists(os.path.join(self.out, "calibration", "tumour_high", "calibration.json")))
-        later = c.get(f"/api/jobs/{j['id']}", params={"since": j["next"]}).json()["job"]
-        self.assertEqual(later["log"], [])                                 # the log is sent once
-        self.assertEqual(c.get("/results/index.html").status_code, 200)
+        return j
+
+    def why(self, rid="new_1"):
+        d = self.c.get(f"/api/recordings/{rid}/volume").json()
+        self.assertEqual(d["state"], "prepare", d)
+        return d["why"]
+
+    def test_first_time_only_and_the_same_code_as_run(self):
+        from suctionpeaks import run as R
+
+        self.assertEqual(self.why(), "Preparing the volume estimate; first time only")
+        with mock.patch.object(R, "analyse_rows", wraps=R.analyse_rows) as a, \
+                mock.patch.object(R, "calibrate_groups", wraps=R.calibrate_groups) as cg:
+            j = self.prepare("new_1")
+        self.assertEqual(j["result"]["purpose"], "volume")
+        self.assertEqual(cg.call_count, 1)
+        self.assertEqual(cg.call_args.kwargs["only"], {("tumour", "high"), ("phantom", "high")})   # its phantom line
+        self.assertEqual(a.call_count, 0)                                  # every needed row was up to date
+        self.assertEqual(self.c.get("/api/recordings/new_1/volume").json()["state"], "ready")
+        self.assertTrue(self.c.post("/api/recordings/new_1/prepare", params={"for": "volume"}).json()["ready"])
+
+    def test_reasons_in_plain_words(self):
+        self.prepare("new_1")
+        path = os.path.join(self.out, "calibration", "tumour_high", "calibration.json")
+        with open(path) as f:
+            original = json.load(f)
+        changed = dict(original, thresholds=[50.0])
+        with open(path, "w") as f:
+            json.dump(changed, f)
+        self.assertEqual(self.why(), "Preparing the volume estimate: it was made with another peak threshold")
+        with open(path, "w") as f:
+            json.dump(original, f)
+        self.assertEqual(self.c.get("/api/recordings/new_1/volume").json()["state"], "ready")
+        peaks = os.path.join(self.out, "tumour_high_0_0", "t85", "tumour_high_0_0_peaks.csv")
+        later = os.path.getmtime(path) + 60
+        os.utime(peaks, (later, later))
+        self.assertEqual(self.why(), "Preparing the volume estimate: a recording has changed since it was made")
+        self.prepare("new_1")
+        self.rows[0]["passes"] = "2"
+        self.write_manifest()
+        self.assertEqual(self.why(), "Preparing the volume estimate: the list of recordings has changed since it was made")
+        d = self.c.post("/api/recordings/new_1/predict").json()
+        self.assertEqual(d, {"state": "prepare", "why": "Preparing the size prediction: the list of recordings has "
+                                                        "changed since it was made"})
+
+    def test_a_recording_that_was_not_read_yet(self):
+        self.prepare("new_1")
+        self.copy(self.small, "rec/late.csv")
+        self.row("late", "rec/late.csv", sample="late")
+        self.write_manifest()
+        self.assertEqual(self.why("late"), "Preparing the volume estimate: this recording has not been read yet")
+        from suctionpeaks import run as R
+        with mock.patch.object(R, "calibrate_groups", side_effect=AssertionError("not needed")), \
+                mock.patch.object(R, "analyse_rows", wraps=R.analyse_rows) as a:
+            j = self.prepare("late")
+        self.assertEqual(a.call_args.kwargs["only"], ["late"])
+        self.assertTrue(any("1 of 1 recordings read" in j["stage"] or "late" in x for x in j["log"]))
+        self.assertTrue(os.path.exists(os.path.join(self.out, "late", "t85", "late_peaks.csv")))
+        self.assertIn(self.c.get("/api/recordings/late/volume").json()["state"], ("ready", "none"))
 
 
-# -------------------------------------------------------------------- 4 predict a tumour size
+# -------------------------------------------------------------------- card 4: predict a size
 class Predict(Viewer):
     def setUp(self):
         super().setUp()
         self.calibrate()
         self.c = self.client()
 
-    def predict(self, sample):
-        r = self.c.post("/api/predict", json={"sample": sample})
-        self.assertEqual(r.status_code, 200, r.text)
-        d = r.json()
-        if "job" in d:
-            j = wait(self.c, d["job"])
-            self.assertEqual(j["state"], "done", j["message"])
-            return j["result"]
-        return d["result"]
+    def predict(self, rid):
+        for _ in range(3):
+            r = self.c.post(f"/api/recordings/{rid}/predict")
+            self.assertEqual(r.status_code, 200, r.text)
+            d = r.json()
+            if d["state"] != "prepare":
+                return d
+            p = self.c.post(f"/api/recordings/{rid}/prepare", params={"for": "size"}).json()
+            if not p.get("ready"):
+                j = wait(self.c, p["job"])
+                self.assertEqual(j["state"], "done", j["message"])
+        raise AssertionError("still not ready after preparing")
 
     def direct(self, sample):
         from suctionpeaks.manifest import read_manifest
@@ -540,14 +895,9 @@ class Predict(Viewer):
         done, _ = E.estimate_samples(m, [sample], peaks, {"tumour/high": cal}, ["tumour/high"])
         return done[0]
 
-    def test_samples_without_an_amount_come_first(self):
-        s = self.c.get("/api/predict/samples").json()["samples"]
-        self.assertEqual(s[0]["sample"], "new_1")
-        self.assertTrue(s[0]["blank"])
-        self.assertIn("sig", [x["sample"] for x in s])
-
     def test_the_answer_is_the_estimate_command_answer(self):
         r = self.predict("new_1")
+        self.assertEqual(r["state"], "ready")
         want = self.direct("new_1")
         self.assertEqual(r["block"], want["block"])
         x, t = want["estimate"]["n_clu"], want["typical"]
@@ -556,7 +906,7 @@ class Predict(Viewer):
                                         f"{E.fmt(x + t, 'g')})")
         self.assertFalse(r["not_reliable"])
         self.assertEqual(r["warnings"], [])
-        self.assertEqual(r["known_line"], "")
+        self.assertEqual((r["known_line"], r["loo_line"], r["guard_sentence"], r["unconfirmed_line"]), ("", "", "", ""))
         self.assertEqual(r["in_range"], want["in_range"])
         folder = os.path.join(self.out, "viewer")
         with open(os.path.join(folder, "predict_new_1.txt"), encoding="utf-8") as f:
@@ -565,61 +915,91 @@ class Predict(Viewer):
         self.assertEqual(self.c.get(r["figure"]).status_code, 200)
         self.assertEqual(self.c.get(r["text_file"]).text, want["block"] + "\n")
 
-    def test_predict_does_not_touch_the_estimates_of_the_run(self):
-        before = tree(os.path.join(self.out, "estimates"))
-        self.predict("new_1")
-        self.assertEqual(tree(os.path.join(self.out, "estimates")), before)
+    def test_the_whole_sample_of_the_recording(self):
+        self.unknown("new_1b", events=110, seed=10, sample="new_1")
+        self.write_manifest()
+        a, b = self.predict("new_1"), self.predict("new_1b")
+        self.assertEqual(a["ids"], ["new_1", "new_1b"])
+        self.assertEqual(a["headline"], b["headline"])
 
-    def test_a_level_warning_makes_it_not_reliable(self):
+    def test_predict_writes_only_its_two_files(self):
+        before = tree(self.out, skip=("viewer",))
+        self.predict("new_1")
+        self.assertEqual(tree(self.out, skip=("viewer",)), before)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.out, "viewer"))), ["predict_new_1.png", "predict_new_1.txt"])
+
+    def test_a_level_guard_makes_it_not_reliable_and_says_why(self):
         self.unknown("strong", events=120, height=600.0, seed=11)
         self.write_manifest()
         r = self.predict("strong")
         self.assertTrue(r["not_reliable"])
-        self.assertTrue(r["headline"].endswith("(not reliable)"))
+        self.assertTrue(r["headline"].endswith(" (not reliable)"))
+        self.assertRegex(r["guard_sentence"], r"^This sample's peaks are \d+ percent stronger than in the samples the "
+                                              r"method was made from, so the answer may be wrong\.$")
         self.assertTrue(any("stronger than the calibration samples" in w for w in r["warnings"]))
         self.assertIn("NOT RELIABLE", r["block"])
+        self.assertEqual(r["unconfirmed_line"], "")
 
-    def test_unconfirmed_facts_make_it_not_reliable(self):
+    def test_unconfirmed_facts_add_only_the_grey_line(self):
+        """Unconfirmed facts are not a guard: no "(not reliable)", one grey line, the warning stays in the details."""
         self.rows = []
         self.add_group("tumour", "high", "g", [1, 2, 3], 60, seed=1, source="file name (unconfirmed)")
         self.unknown("new_1", events=120, seed=9)
         self.write_manifest()
         self.calibrate()
         r = self.predict("new_1")
-        self.assertTrue(r["headline"].endswith("(not reliable)"))
+        self.assertFalse(r["not_reliable"])
+        self.assertFalse(r["headline"].endswith("(not reliable)"))
+        self.assertEqual(r["unconfirmed_line"], "Based on tumour weights that are not confirmed.")
+        self.assertEqual(r["guard_sentence"], "")
         self.assertTrue(any("not confirmed" in w for w in r["warnings"]))
 
-    def test_a_known_amount_shows_the_difference(self):
-        r = self.predict("tumour_high_s2")
+    def test_a_known_amount_shows_the_difference_and_the_left_out_estimate(self):
+        r = self.predict("tumour_high_1_0")
         x = r["estimate"]
-        self.assertEqual(r["known_line"], f"Known amount: 3 g; difference: {x - 3:+.2f} g")
+        self.assertEqual(r["known_line"], f"Known amount: 2 g; difference: {x - 2:+.2f} g")
+        self.assertIsNotNone(r["loo"])
+        self.assertEqual(r["loo_line"], f"Estimated without this sample in the method (leave one sample out): "
+                                        f"{E.fmt(r['loo'], 'g')}; difference: {r['loo'] - 2:+.2f} g")
 
     def test_no_calibration_gives_one_sentence(self):
         r = self.predict("sig")
-        self.assertTrue(r["reason"].startswith("No prediction for \"sig\": no calibration for phantom/low"))
-        self.assertIn("no recordings of phantom/low with a known amount", r["reason"])
-
-    def test_a_calibration_that_no_longer_matches(self):
-        self.rows[0]["passes"] = "2"
-        self.write_manifest()
-        r = self.predict("new_1")
-        self.assertIn("does not match the manifest any more", r["reason"])
+        self.assertEqual(r, {"state": "none", "reason": "There are no recordings of phantom (low concentration) with a "
+                             "known amount, so there is nothing to compare this recording with yet."})
 
     def test_a_recording_without_results_is_analysed_first(self):
-        shutil.copyfile(os.path.join(self.root, "rec", "sig.csv"), os.path.join(self.root, "rec", "late.csv"))
+        self.copy(self.small, "rec/late.csv")
         self.row("late", "rec/late.csv", sample="late")
         self.write_manifest()
-        d = self.c.post("/api/predict", json={"sample": "late"}).json()
-        self.assertIn("job", d)
-        j = wait(self.c, d["job"])
-        self.assertEqual(j["state"], "done", j["message"])
+        self.assertEqual(self.c.post("/api/recordings/late/predict").json()["state"], "prepare")
+        r = self.predict("late")
         self.assertTrue(os.path.exists(os.path.join(self.out, "late", "t85", "late_peaks.csv")))
-        self.assertTrue("headline" in j["result"] or "reason" in j["result"])
+        self.assertIn(r["state"], ("ready", "none"))
 
-    def test_unknown_sample(self):
-        r = self.c.post("/api/predict", json={"sample": "nope"})
+    def test_unknown_recording(self):
+        r = self.c.post("/api/recordings/nope/predict")
         self.assertEqual(r.status_code, 404)
-        self.assertEqual(r.json()["error"], "There is no sample \"nope\" in the manifest.")
+        self.assertEqual(r.json()["error"], "There is no recording with the id \"nope\" in the manifest.")
+
+
+# -------------------------------------------------------------------- Update all results (the old Run everything)
+class UpdateAll(Viewer):
+    def test_update_all_results_job(self):
+        c = self.client()
+        d = c.post("/api/run").json()
+        j = wait(c, d["job"], timeout=300)
+        self.assertEqual(j["state"], "done", j["message"] + "\n".join(j["log"]))
+        self.assertEqual(j["title"], "Update all results")
+        log = "\n".join(j["log"])
+        self.assertIn("SUMMARY", log)
+        self.assertIn("[ 1/", log)
+        self.assertIn(j["result"]["exit_code"], (0, 1))
+        self.assertTrue(os.path.exists(os.path.join(self.out, "index.html")))
+        self.assertTrue(os.path.exists(os.path.join(self.out, "calibration", "tumour_high", "calibration.json")))
+        later = c.get(f"/api/jobs/{j['id']}", params={"since": j["next"]}).json()["job"]
+        self.assertEqual(later["log"], [])                                 # the log is sent once
+        self.assertEqual(c.get("/results/index.html").status_code, 200)
+        self.assertIn("The last update took", c.get("/api/recordings/new_1/volume").json()["more"]["update"])
 
 
 # -------------------------------------------------------------------- folder mode and the command line
@@ -639,14 +1019,18 @@ class FolderAndCommand(unittest.TestCase):
         d = c.get("/api/recordings").json()
         self.assertEqual(d["mode"], "folder")
         self.assertEqual([r["id"] for r in d["recordings"]], ["no_ending"])
+        self.assertEqual(d["recordings"][0]["tag"], "not described")
         self.assertEqual(c.get("/api/files").json(), [])                  # the old route lists .csv files only, as before
-        self.assertTrue(c.get("/api/calibration").json()["needs_manifest"])
-        r = c.post("/api/predict", json={"sample": "x"})
+        self.assertEqual(c.get("/api/recordings/no_ending/volume").json(), {"state": "none", "reason": FOLDER_REASON})
+        self.assertEqual(c.post("/api/recordings/no_ending/predict").json(), {"state": "none", "reason": FOLDER_REASON})
+        r = c.post("/api/run")
         self.assertEqual(r.status_code, 400)
         self.assertIn("needs a manifest", r.json()["error"])
         j = wait(c, c.post("/api/recordings/no_ending/open").json()["job"])
         self.assertEqual(j["state"], "done", j["message"])
         self.assertFalse(os.path.exists(os.path.join(self.root, "results")))   # folder mode writes no results
+        o = c.get("/api/recordings/no_ending/overview").json()
+        self.assertEqual(o["headline"], V.peaks_headline(o["headline_count"]))
 
     def serve(self, *argv):
         out, err = io.StringIO(), io.StringIO()
@@ -695,10 +1079,35 @@ class FolderAndCommand(unittest.TestCase):
 # -------------------------------------------------------------------- small parts
 class Parts(unittest.TestCase):
     def test_open_sentences(self):
-        big = dict(file_size_bytes=7_594_201_725, rows=843_652_992, duration_s=16873.06, seconds=72.4)
-        self.assertTrue(V.open_sentence(dict(big, converted=True)).startswith("Opened 7.6 GB in 1 min 12 s (first time only). "))
-        self.assertEqual(V.open_sentence(dict(big, seconds=4.2, up_to_date=True)),
-                         "Opened in 4 s (results already up to date). 7.6 GB, 843,652,992 rows, 4 h 41 min of recording.")
+        made_up = dict(file_size_bytes=123_000_000, rows=1_000_000, duration_s=100.0, seconds=4.2)
+        self.assertEqual(V.open_short(dict(made_up, converted=True)), "Opened 123 MB in 4 s (first time only)")
+        self.assertEqual(V.open_short(made_up), "Opened 123 MB in 4 s")
+        self.assertTrue(V.open_sentence(dict(made_up, converted=True)).startswith("Opened 123 MB in 4 s (first time only). "))
+        self.assertEqual(V.open_sentence(dict(made_up, up_to_date=True)),
+                         "Opened in 4 s (results already up to date). 123 MB, 1,000,000 rows, 1 min 40 s of recording.")
+
+    def test_headline_and_tags(self):
+        self.assertEqual(V.peaks_headline(0), "No peak groups in this recording")
+        self.assertEqual(V.peaks_headline(1), "1 peak group in this recording")
+        self.assertEqual(V.peaks_headline(1234), "1,234 peak groups in this recording")
+        self.assertEqual(V.peaks_headline(None), "The number of peak groups is not known yet.")
+        self.assertEqual(V.recording_tag("tumour", 2.0, "g", "calibrate"), "tumour, 2 g")
+        self.assertEqual(V.recording_tag("tumour", float("nan"), "g", "estimate"), "tumour, amount unknown")
+        self.assertEqual(V.recording_tag("reference", float("nan"), "", "reference"), "reference")
+        self.assertEqual(V.recording_tag("", float("nan"), "", "reference"), "not described")
+
+    def test_guard_sentence(self):
+        self.assertEqual(guard_sentence(dict(level_differs=False, setup_differs=False, level_ratio=1.0)), "")
+        self.assertEqual(guard_sentence(dict(level_differs=True, setup_differs=False, level_ratio=0.5)),
+                         "This sample's peaks are 50 percent weaker than in the samples the method was made from, so "
+                         "the answer may be wrong.")
+        self.assertEqual(guard_sentence(dict(level_differs=False, setup_differs=True, level_ratio=1.0)),
+                         "This sample's two sensor channels compare differently than in those samples (it may have "
+                         "been recorded with another setup), so the answer may be wrong.")
+        both = guard_sentence(dict(level_differs=True, setup_differs=True, level_ratio=1.5))
+        self.assertEqual(both.count("."), 1)                                           # one sentence
+        self.assertIn("50 percent stronger", both)
+        self.assertIn(", and its two sensor channels", both)
 
     def test_jobs_keep_their_log_and_fail_plainly(self):
         from suctionpeaks.viewer_jobs import JobError
@@ -730,6 +1139,22 @@ class Parts(unittest.TestCase):
         self.assertLessEqual(len(e["t"]) * 2, V.OVERVIEW_POINTS)
         self.assertEqual(max(e["max2"]), 999)
         self.assertEqual(min(e["min1"]), -5)
+
+
+class MarkerLimit(unittest.TestCase):
+    def test_at_most_3000_markers_per_trace(self):
+        class Rec:
+            n, duration = 20 * FS, 20.0
+            data = np.zeros((20 * FS, 2), dtype=np.int16)
+        t = np.linspace(0.001, 19.9, 5000)
+        peaks = pd.DataFrame(dict(time_s=t, height2=100.0, height1=30.0, width_ms=5.0, delay_ms=2.0, valid=True,
+                                  cluster=np.arange(5000), cluster_head=True))
+        base = np.zeros((200, 2))
+        w = V.window(Rec(), base, [], peaks, 0, 20, 85, 2, 85)
+        self.assertEqual(len(w["heads"]["t"]), V.MARKER_LIMIT)
+        self.assertEqual(w["heads"]["total"], 5000)
+        self.assertTrue(any("Showing 3000 of 5000 cluster heads" in x for x in w["caps"]))
+        self.assertEqual(len(w["clusters"]), V.MARKER_LIMIT)
 
 
 if __name__ == "__main__":

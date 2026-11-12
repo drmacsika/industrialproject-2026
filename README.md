@@ -68,29 +68,47 @@ All facts (amounts, concentrations, passes, samples) come from `manifest.csv`, n
 
 Then open http://127.0.0.1:8000 in a browser. The viewer works on this computer only (it listens on 127.0.0.1) and
 needs no internet: the plotting library is kept in `suctionpeaks/static/vendor/` (its version, source and checksum are
-in `suctionpeaks/static/vendor/README.md`). Stop it with Ctrl+C. The page has four steps:
+in `suctionpeaks/static/vendor/README.md`). Stop it with Ctrl+C.
 
-1. **Open a recording.** The recordings of `manifest.csv`, with their size and status: "not converted", "ready" or
-   "out of date" (the same check as the program uses for its cache). Open converts a recording the first time (about
-   1 minute for the 7.6 GB file) with a progress bar, finds its peaks and saves them in `results/<id>/t85/`, like
-   `analyze`. When the results are up to date, it only reads them, which takes a few seconds. One job runs at a time.
-   Recordings in the data folders that are not in the manifest are listed with a small form that adds them to the
-   manifest (through `manifest add`; the existing rows are not changed).
-2. **See the peaks.** The whole recording with its suction passes (green) and plateaus (red), and a window that
-   starts at the first peak. Click or drag in the top plot, drag the blue box, use the arrow keys, or the buttons
-   "first peak" and "next pass". The window shows the detections (small dots), the peak clusters (large markers) and
-   a table of the clusters; click a row to centre on it. Changing the threshold finds the peaks again in the window
-   only and never writes anything.
-3. **Estimate the volume.** The calibration report of each group, as written by `run`. The button "Run everything"
-   runs `python -m suctionpeaks run` and shows its log while it runs. The page says when the results are older than
-   the manifest or a recording.
-4. **Predict a tumour size.** Choose a sample and press Predict: the same RESULT block as the `estimate` command,
-   with a figure of the calibration line and the estimate. It writes `results/viewer/predict_<sample>.png` and `.txt`
-   and leaves `results/estimates/` alone.
+It is one page. At first it shows only a box to pick a recording and three cards. Type part of a name, choose the
+recording from the list and press **Open** (or Enter). Any recording works. The first time one is opened it is
+converted to a fast copy, with a progress bar under the box; after that it opens at once. The page says how long the
+first opening takes, from the speed measured on this computer (for example, one computer converted about 150 MB per
+second, so a 2 GB file took less than a minute). Recordings in the data folders that are not in the manifest are listed
+under "New files found".
 
-"All results" opens `results/index.html`. The older use, `python -m suctionpeaks serve --data-dir FOLDER`, still
-lists the recordings of a folder without a manifest (steps 3 and 4 then need a manifest). A test in a real browser:
-`python tools/viewer_smoke.py`; a list of checks by hand: `tools/viewer_checklist.md`.
+Once a recording is open, the box and the cards stay at the top of the page, and the card you choose is shown below
+them. Each card shows one main answer. The button **See more information about this** shows the details.
+
+- **2 See the peaks:** "N peak groups in this recording" (peaks that overlap are counted as one group, so a person
+  may count more peaks by eye), the whole recording with its suction passes, and a window that starts at the first
+  peak. Move it with the buttons, the top plot or the arrow keys. The details have the channel, the threshold (finding
+  the peaks again in the window only; nothing is saved), the table of peak clusters and the counts.
+- **3 Estimate the volume:** the volume of this recording on its own, for each suction pass, and the known amount
+  with the difference when the manifest has one. The details show how good the method is for this kind of recording,
+  its report, the checks that name this recording, and the button **Update all results** (it runs
+  `python -m suctionpeaks run`), with the time it usually takes on this computer.
+- **4 Predict a tumour size:** the predicted size of the whole sample the recording belongs to, with a likely range.
+  "(not reliable)" is added only when the sample's peaks or sensor setup differ from the samples the method was made
+  from, and an orange box says why. Tumour weights that are not confirmed add one grey line. The details show the
+  RESULT block of the `estimate` command and its figure. It writes `results/viewer/predict_<sample>.png` and `.txt` and
+  leaves `results/estimates/` alone.
+
+When card 3 or 4 needs results that are missing or out of date (for example after the manifest changed), the viewer
+prepares them by itself, with the same code as `run`, limited to what that card needs. A progress line says what it
+is doing. For a new file, cards 3 and 4 ask "Tell the program about this recording" (what it is, the concentration,
+the amount if known, the unit, the number of suction passes, and whether it belongs to the same sample as another
+recording). Saving adds one row at the end of the manifest (through `manifest add`; the existing rows are not
+changed). The address of the page (`#<id>/<card>`) keeps the recording and the card, so a reload comes back to the
+same place.
+
+What it writes: Open saves the peaks of a manifest recording in `results/<id>/t85/`, like `analyze`, at threshold 85
+only. A new file that is not in the manifest yet is only read; nothing is saved for it. One job runs at a time.
+
+The older use, `python -m suctionpeaks serve --data-dir FOLDER`, still lists the recordings of a folder without a
+manifest (cards 3 and 4 then need a manifest). A test in a real browser, on a small project of made-up recordings
+that it builds and removes itself: `python tools/viewer_smoke.py` (screenshots in `results/viewer/smoke/`). A list of
+checks by hand: `tools/viewer_checklist.md`.
 
 ## Commands cheat sheet
 

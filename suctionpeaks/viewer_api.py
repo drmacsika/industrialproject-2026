@@ -1,21 +1,27 @@
-"""The web viewer: a local page that does the four main things in plain words.
+"""The web viewer: one local page with a recording picker and three cards, in plain words.
 
     python -m suctionpeaks serve [--manifest manifest.csv] [--out results] [--port 8000]
 
-  1 Open a recording       the manifest's recordings with their status; Open converts (once) and finds the peaks
+  picker                   every recording of the manifest, and the recordings found in its folders that are not in
+                           it yet ("New files found"). Open converts a file (once) and finds its peaks.
   2 See the peaks          the whole recording with its passes, and a window with its detections and peak clusters
-  3 Estimate the volume    the calibration report of each group, and a button that runs everything
-  4 Predict a tumour size  the RESULT block of a sample, with the calibration of its group
+  3 Estimate the volume    the estimate of the open recording on its own, with its group's calibration
+  4 Predict a tumour size  the RESULT block of the open recording's sample
+
+When card 3 or 4 needs results or a calibration that are missing or out of date, the viewer prepares them in a
+background job with the code of the run command (run.analyse_rows and run.calibrate_groups, limited with only=).
 
 It listens on 127.0.0.1 only and needs no internet (the plotting library is in static/vendor/). Ids come from the
-manifest and never from a path typed in the browser. It writes only under the results folder, and to the manifest
-only through manifest.add_rows (append only):
+manifest, and files that are not in the manifest are named by a token; a path typed in the browser is never used. It
+writes only under the results folder, and to the manifest only through manifest.add_rows (append only):
   - Open writes <out>/<id>/t85/ through cli.write_analysis (the code path of analyze and run), only when that
-    recording's results are not up to date. A threshold typed in step 2 never writes anything.
-  - Run everything runs python -m suctionpeaks run (the same command) in a background process.
+    recording's results are not up to date. A threshold typed in the page never writes anything. A file that is not
+    in the manifest is analysed in memory only: nothing is written for it.
+  - Preparing writes what run writes for the recordings and groups it needs (<out>/<id>/t85/, <out>/calibration/).
+  - Update all results runs python -m suctionpeaks run (the same command) in a background process.
   - Predict writes <out>/viewer/predict_<sample>.png and .txt. The numbers come from estimate.estimate_samples.
 
-With --data-dir (and no --manifest) it lists the recordings of that folder without a manifest, as before; steps 3 and
+With --data-dir (and no --manifest) it lists the recordings of that folder without a manifest, as before; cards 3 and
 4 then need a manifest. The old routes /api/files, /api/open and /api/window keep working in that mode.
 """
 from __future__ import annotations
@@ -28,11 +34,12 @@ import sys
 import threading
 import time
 import traceback
+from types import SimpleNamespace
 from html import escape
 from urllib.parse import quote
 
 import pandas as pd
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -49,7 +56,21 @@ PACKAGE_PARENT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANALYSIS_THRESHOLD = 85.0       # the threshold of run and analyze; Open writes results only at this one
 VIEWER_SOURCE = "entered in the viewer (unconfirmed)"
 VIEWER_FOLDER = "viewer"
-CALIBRATION_FIGURES = ("estimate.png", "count_vs_amount.png")
+NEW_PREFIX = "new:"             # the key of a file that is not in the manifest: new:<token>
+VOLUME_UNITS = ("ml", "l", "ul", "µl", "dl", "cl", "cc", "cm3", "mm3")
+MASS_UNITS = ("g", "mg", "kg", "ug", "µg")
+WHAT = {"volume": "the volume estimate", "size": "the size prediction"}
+STALE = {                       # why a preparation is needed, in plain words (the first that applies is shown)
+    "missing": "there is no saved estimate method for this kind of recording yet",
+    "threshold": "it was made with another peak threshold",
+    "list": "the list of recordings has changed since it was made",
+    "recording": "a recording has changed since it was made",
+    "own": "this recording has not been read yet",
+}
+FOLDER_REASON = ("This needs the list of recordings (the manifest). Start the viewer with: python -m suctionpeaks "
+                 "serve --manifest manifest.csv")
+FORM_WORDS = (("--material", "\"What is it\""), ("--amount", "\"Amount\""), ("--unit", "\"Unit\""),
+              ("--passes", "\"How many suction passes\""), ("--id", "the id"))
 
 
 class ViewerError(Exception):
@@ -61,7 +82,7 @@ class ViewerError(Exception):
 
 
 class AddForm(BaseModel):
-    """The form 'Add to the manifest'. The file is named by its token, never by a path."""
+    """The form 'Tell the program about this recording'. The file is named by its token, never by a path."""
     model_config = ConfigDict(extra="forbid")
     token: str
     material: str = ""
@@ -75,28 +96,37 @@ class AddForm(BaseModel):
     id: str = ""
 
 
-class PredictForm(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    sample: str
-
-
 class _JobLog:
-    """A file-like object that sends what is printed to a job's log (for run.analyse_rows, which prints)."""
+    """A file-like object that sends what is printed to a job's log (for the run functions, which print)."""
 
-    def __init__(self, job):
-        self.job, self.buf = job, ""
+    def __init__(self, job, on_line=None):
+        self.job, self.buf, self.on_line = job, "", on_line
 
     def write(self, s):
         self.buf += s
         while "\n" in self.buf:
             line, self.buf = self.buf.split("\n", 1)
-            self.job.log(line)
+            self._line(line)
         return len(s)
+
+    def _line(self, line):
+        self.job.log(line)
+        if self.on_line:
+            self.on_line(line)
 
     def flush(self):
         if self.buf:
-            self.job.log(self.buf)
+            self._line(self.buf)
             self.buf = ""
+
+
+def _kind_text(key) -> str:
+    material, conc = key
+    return f"{material} ({conc} concentration)" if conc else str(material)
+
+
+def _plain_job_error(text: str) -> str:
+    return str(text).strip().splitlines()[0] if str(text).strip() else "an unknown problem"
 
 
 # ------------------------------------------------------------------ the viewer's state
@@ -108,10 +138,11 @@ class Viewer:
         self.out, self.cache_dir, self.data_dir = out, cache_dir, data_dir
         self.threshold = float(threshold)
         self.jobs = JobRunner()
-        self.loaded: dict = {}          # id (lower case) -> what Open found
+        self.loaded: dict = {}          # key -> what Open found; key: id in lower case, or new:<token>
         self.lock = threading.Lock()
         self.figure_lock = threading.Lock()
         self.proc = None
+        self.last_run_seconds = None
 
     # ---------------------------------------------------------------- recordings
     def rows(self) -> pd.DataFrame:
@@ -182,8 +213,11 @@ class Viewer:
                     group=group_name(r.material, r.concentration) if r.material else "", amount=amount,
                     unit=r.unit, passes=int(r.passes), sample=r.sample, role=r.role, size_bytes=size,
                     size=V.size_text(size), status=st["status"], status_detail=st["detail"],
+                    tag=V.recording_tag(r.material, r.amount, r.unit, r.role) if self.mode == "manifest"
+                    else "not described",
                     results_up_to_date=self.up_to_date(r), counts=counts, opened=loaded is not None,
                     open_sentence=loaded["result"]["sentence"] if loaded else "",
+                    short=loaded["result"]["short"] if loaded else "",
                     conversion_note=V.conversion_note(size, self.cache_dir) if st["status"] != V.READY else "")
 
     def unlisted(self, m: pd.DataFrame) -> list:
@@ -191,19 +225,62 @@ class Viewer:
             return []
         return V.find_unlisted(m, self.cache_dir)
 
+    def unlisted_info(self, u: dict) -> dict:
+        """A file that is not in the manifest, as the browser sees it: a token and a display name, never a path."""
+        st = V.cache_status(u["path"], self.cache_dir)
+        loaded = self.loaded.get(NEW_PREFIX + u["token"])
+        return dict(token=u["token"], name=u["name"], folder=os.path.relpath(u["folder"]),
+                    size=V.size_text(u["size_bytes"]), size_bytes=u["size_bytes"], tag="not described",
+                    status=st["status"], opened=loaded is not None,
+                    short=loaded["result"]["short"] if loaded else "",
+                    conversion_note=V.conversion_note(u["size_bytes"], self.cache_dir)
+                    if st["status"] != V.READY else "")
+
+    def new_file(self, token: str) -> dict:
+        """The file that is not in the manifest with this token (found again in the manifest's folders)."""
+        if self.mode == "folder":
+            raise ViewerError("There is no new file with this token.", 404)
+        entry = next((u for u in self.unlisted(self.rows()) if u["token"] == str(token)), None)
+        if entry is None:
+            raise ViewerError("This file is not in the list of new files any more (it may have been added to the "
+                              "manifest). Reload the page.", 404)
+        return entry
+
+    def listing(self) -> dict:
+        m = self.rows()
+        described = m[(m["role"] != REFERENCE) & (m["material"] != "")] if len(m) else m
+        samples = [dict(sample=str(s), ids=list(g["id"])) for s, g in described.groupby("sample", sort=False)] \
+            if self.mode == "manifest" and len(described) else []
+
+        def values(col):
+            return sorted({str(x) for x in described[col] if str(x).strip()}) if len(described) else []
+
+        return {"mode": self.mode, "recordings": [self.recording_info(r) for r in m.itertuples()],
+                "unlisted": [self.unlisted_info(u) for u in self.unlisted(m)],
+                "samples": samples, "materials": values("material"), "concentrations": values("concentration"),
+                "units": values("unit"), "speed": V.conversion_speed(self.cache_dir)}
+
     # ---------------------------------------------------------------- Open
     def start_open(self, rid: str) -> dict:
         r = self.row(rid)
-        loaded = self.loaded.get(r.id.lower())
+        return self._start_open(r, r.id.lower(), f"Open \"{r.id}\"", new=False, answer_id=r.id)
+
+    def start_open_new(self, token: str) -> dict:
+        u = self.new_file(token)
+        r = SimpleNamespace(id=u["name"], full_path=u["path"], passes=1)
+        return self._start_open(r, NEW_PREFIX + u["token"], f"Open \"{u['name']}\"", new=True, answer_id=u["token"])
+
+    def _start_open(self, r, key: str, title: str, new: bool, answer_id: str) -> dict:
+        loaded = self.loaded.get(key)
         if loaded is not None and V.cache_status(r.full_path, self.cache_dir)["status"] == V.READY:
-            return {"ready": True, "id": r.id, "result": loaded["result"]}
+            return {"ready": True, "id": answer_id, "result": loaded["result"]}
         try:
-            job = self.jobs.start("open", f"Open \"{r.id}\"", lambda job: self._open(job, r), key=r.id)
+            job = self.jobs.start("open", title, lambda job: self._open(job, r, key, new), key=answer_id)
         except Busy as e:
             raise ViewerError(str(e), 409)
-        return {"ready": False, "id": r.id, "job": job.to_dict()}
+        return {"ready": False, "id": answer_id, "job": job.to_dict()}
 
-    def _open(self, job, r) -> dict:
+    def _open(self, job, r, key: str, new: bool = False) -> dict:
         from .cli import AnalysisStopped, write_analysis
         from .detect import Params
         from .io import RecordingError, open_recording
@@ -215,12 +292,12 @@ class Viewer:
         size = os.path.getsize(os.path.realpath(path))
         st = V.cache_status(path, self.cache_dir)
         converting = st["status"] != V.READY
-        up = self.up_to_date(r)
+        up = False if new else self.up_to_date(r)
         share = (0.6 if not up else 0.95) if converting else 0.0     # part of the bar for the conversion
         phase = {"now": "convert" if converting else "detect"}
         done = threading.Event()
         if converting:
-            job.update(stage="Converting to a fast binary copy", progress=0.0,
+            job.update(stage="Converting to a fast copy (first time only)", progress=0.0,
                        note=V.conversion_note(size, self.cache_dir))
         else:
             job.update(stage="Opening", progress=0.02)
@@ -249,7 +326,7 @@ class Viewer:
 
         if converting:
             threading.Thread(target=watch, daemon=True).start()
-        saved = False
+        saved, counts = False, None
         try:
             if up:
                 job.log(f"The results in \"{self.results_folder(rid)}\" are up to date; reading them.")
@@ -259,14 +336,20 @@ class Viewer:
                     from .clusters import add_clusters
 
                     peaks = add_clusters(peaks)
-            elif self.mode == "manifest":
+                counts = V.summary_counts(self.out, rid, self.threshold)
+            elif self.mode == "manifest" and not new:
                 res, _ = write_analysis(path, self.results_folder(rid), rid, Params(threshold=self.threshold),
                                         self.cache_dir, log=log, progress=progress)
                 rec, peaks, saved = res.recording, res.peaks, True
+                counts = V.summary_counts(self.out, rid, self.threshold)
                 job.log(f"Results saved to \"{self.results_folder(rid)}\".")
-            else:
+            else:                                       # folder mode or a new file: in memory only, nothing written
                 res = analyze(path, Params(threshold=self.threshold), self.cache_dir, log=log, progress=progress)
                 rec, peaks = res.recording, res.peaks
+            if counts is None and not up and not saved:
+                s = res.summary()
+                counts = {"peaks_valid": s["peaks_valid"], "clusters_valid": s["clusters_valid"],
+                          "duration_s": s["duration_s"]}
         except (AnalysisStopped, RecordingError) as e:
             raise JobError(str(e))
         finally:
@@ -275,43 +358,68 @@ class Viewer:
         plateaus = find_plateaus(rec.blocks, min_level=Params().plateau_min_level)
         result = dict(id=rid, file_size_bytes=size, rows=rec.n, duration_s=rec.duration,
                       seconds=time.perf_counter() - t0, converted="convert_s" in rec.timings,
-                      convert_s=rec.timings.get("convert_s"), up_to_date=bool(up), saved=saved)
+                      convert_s=rec.timings.get("convert_s"), up_to_date=bool(up), saved=saved, new=bool(new))
         result["sentence"] = V.open_sentence(result)
+        result["short"] = V.open_short(result)
         with self.lock:
-            self.loaded[rid.lower()] = dict(rec=rec, base=base, plateaus=plateaus, peaks=peaks, result=result)
+            self.loaded[key] = dict(rec=rec, base=base, plateaus=plateaus, peaks=peaks, result=result,
+                                    counts=counts, passes=int(r.passes))
         return result
 
     def opened(self, rid: str):
         r = self.row(rid)
         s = self.loaded.get(r.id.lower())
         if s is None:
-            raise ViewerError(f"\"{r.id}\" is not open yet. Press Open next to it in step 1.", 409)
+            raise ViewerError(f"\"{r.id}\" is not open yet. Pick it in the list and press Open.", 409)
         return r, s
 
-    # ---------------------------------------------------------------- Run everything
+    def opened_new(self, token: str):
+        s = self.loaded.get(NEW_PREFIX + str(token))
+        if s is None:
+            self.new_file(token)                       # a plain 404 for a token that is not a new file
+            raise ViewerError("This file is not open yet. Pick it in the list and press Open.", 409)
+        return s
+
+    def overview(self, s: dict, n_pass: int, rid: str = "", counts=None, from_file: bool = False) -> dict:
+        data = V.overview(s["rec"], s["peaks"], int(n_pass), s["plateaus"])
+        counts = counts if from_file else s.get("counts")
+        n = counts.get("clusters_valid") if counts else None
+        data.update(id=rid, passes_in_manifest=int(n_pass), counts=counts, open_sentence=s["result"]["sentence"],
+                    short=s["result"]["short"], threshold=self.threshold, headline_count=n,
+                    headline=V.peaks_headline(n),
+                    counts_note="" if counts else "No results for this recording yet: pick it and press Open.")
+        return data
+
+    def _drop_unready_loaded(self) -> None:
+        """Forget open recordings whose converted copy may be rebuilt by a job (run or prepare)."""
+        with self.lock:
+            for key in list(self.loaded):
+                rec = self.loaded[key]["rec"]
+                if not rec.source or V.cache_status(rec.source, self.cache_dir)["status"] != V.READY:
+                    del self.loaded[key]
+
+    # ---------------------------------------------------------------- Update all results (run)
     def start_run(self) -> dict:
         if self.mode == "folder":
-            raise ViewerError("Run everything needs a manifest. Start the viewer with --manifest manifest.csv.", 400)
+            raise ViewerError("Update all results needs a manifest. Start the viewer with --manifest manifest.csv.",
+                              400)
         if not os.path.exists(self.manifest):
             raise ViewerError(f"There is no manifest at \"{self.manifest}\".", 400)
         try:
-            job = self.jobs.start("run", "Run everything", self._run)
+            job = self.jobs.start("run", "Update all results", self._run)
         except Busy as e:
             raise ViewerError(str(e), 409)
         return {"job": job.to_dict()}
 
     def _run(self, job) -> dict:
-        with self.lock:                                 # a cache that run may rebuild must not be open here
-            for key in list(self.loaded):
-                rec = self.loaded[key]["rec"]
-                if not rec.source or V.cache_status(rec.source, self.cache_dir)["status"] != V.READY:
-                    del self.loaded[key]
+        self._drop_unready_loaded()                     # a cache that run may rebuild must not be open here
         cmd = [sys.executable, "-m", "suctionpeaks", "run", "--manifest", self.manifest, "--out", self.out,
                "--cache-dir", self.cache_dir, "--threshold", f"{self.threshold:g}"]
         env = dict(os.environ, PYTHONUNBUFFERED="1")
         env["PYTHONPATH"] = PACKAGE_PARENT + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
         job.log("python -m suctionpeaks run " + " ".join(f"\"{x}\"" if " " in x else x for x in cmd[4:]))
-        job.update(stage="Reading the manifest", progress=0.01)
+        job.update(stage="Reading the list of recordings", progress=0.01)
+        t0 = time.time()
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                                 errors="replace", bufsize=1, env=env, cwd=os.getcwd())
         self.proc = proc
@@ -324,15 +432,16 @@ class Viewer:
         code = proc.wait()
         self.proc = None
         if code == 2:
-            raise JobError("Run everything stopped before it started: the manifest has a problem (see the log, it "
-                           "names the row). Nothing was analysed.")
+            raise JobError("The update stopped before it started: the manifest has a problem (the log names the "
+                           "row). Nothing was analysed.")
         if code == 0:
-            sentence = "Run everything finished: every recording was analysed, checked and calibrated."
+            sentence = "All results are up to date: every recording was read, checked and used for the estimates."
         elif code == 1:
-            sentence = ("Run everything finished, but a recording failed or a check says FAIL. The log says which; "
-                        "the other results were made.")
+            sentence = ("The update finished, but a recording failed or a check says FAIL. The log says which; the "
+                        "other results were made.")
         else:
-            raise JobError(f"Run everything stopped with exit code {code}. The log shows the last lines.")
+            raise JobError(f"The update stopped with exit code {code}. The log shows the last lines.")
+        self.last_run_seconds = time.time() - t0
         return {"exit_code": code, "sentence": sentence}
 
     def stop(self):
@@ -340,103 +449,261 @@ class Viewer:
         if p is not None and p.poll() is None:
             p.terminate()
 
-    # ---------------------------------------------------------------- step 3
-    def calibration(self) -> dict:
-        from . import estimate as E
-        from .checks import load_peaks
-        from .run import calibration_groups, group_folder_name, why_not_calibrated
-        from .volume import DEFAULT_GAP_MS
-
-        if self.mode == "folder":
-            return {"needs_manifest": True, "groups": [], "age": [], "index": False}
-        m = self.rows()
-        peaks, _ = load_peaks(m, self.out, self.threshold)
-        groups = []
-        for (material, conc), g in calibration_groups(m):
-            name, fname = group_name(material, conc), group_folder_name(material, conc)
-            folder = os.path.join(self.out, "calibration", fname)
-            entry = dict(name=name, folder=fname, recordings=list(g["id"]), samples=int(g["sample"].nunique()),
-                         calibrated=False)
-            if os.path.exists(os.path.join(folder, "calibration.json")):
-                try:
-                    cal = E.read_calibration(folder)
-                except (OSError, ValueError) as e:
-                    entry["reason"] = f"its calibration.json cannot be read ({type(e).__name__}: {e})"
-                    groups.append(entry)
-                    continue
-                matches = E.calibration_matches(cal, g, self.threshold, DEFAULT_GAP_MS)
-                entry.update(calibrated=True, unit=cal.get("unit", ""), amount_min=cal.get("amount_min"),
-                             amount_max=cal.get("amount_max"), facts_confirmed=bool(cal.get("facts_confirmed", True)),
-                             sources=cal.get("sources", []), matches=matches,
-                             made=V._when(os.path.getmtime(os.path.join(folder, "calibration.json"))),
-                             report=self.results_url("calibration", fname, "report.html")
-                             if os.path.exists(os.path.join(folder, "report.html")) else "",
-                             missing_figures=[f for f in CALIBRATION_FIGURES
-                                              if not os.path.exists(os.path.join(folder, f))])
-                if not matches:
-                    entry["mismatch"] = ("This calibration was made from other manifest rows, amounts or settings "
-                                         "than the manifest has now. Press Run everything to make it again.")
-            else:
-                why = why_not_calibrated(g, peaks)
-                entry["reason"] = why or "it has not been calibrated yet: press Run everything"
-            groups.append(entry)
-        return {"needs_manifest": False, "groups": groups, "age": V.results_age(m, self.out, self.manifest),
-                "index": os.path.exists(os.path.join(self.out, "index.html"))}
+    def update_text(self, m: pd.DataFrame) -> str:
+        rows = [(r.id, r.full_path, self.up_to_date(r)) for r in m.itertuples() if r.role != REFERENCE]
+        text = V.update_sentence(rows, self.out, self.threshold, self.cache_dir)
+        if self.last_run_seconds is not None:
+            text += f" The last update took {V.time_text(self.last_run_seconds)}."
+        return text
 
     def results_url(self, *parts: str) -> str:
         return "/results/" + "/".join(quote(p) for p in parts)
 
-    # ---------------------------------------------------------------- step 4
-    def samples(self) -> list:
+    # ---------------------------------------------------------------- what cards 3 and 4 need
+    def needs(self, r, purpose: str, m: pd.DataFrame, peaks: dict | None = None) -> dict:
+        """What card 3 (purpose "volume": this recording) or card 4 ("size": its whole sample) needs.
+
+        {state: "ready", key, folder, cal, g, own}        everything is there and up to date
+        {state: "prepare", why, reason, ids, keys}         run.analyse_rows(only=ids) and calibrate_groups(only=keys)
+        {state: "none", reason}                            it cannot be made; the reason in one plain sentence
+        A calibration is out of date by content (see STALE): missing or unreadable, made with another threshold or
+        merge gap, made from other manifest rows, or older than a recording's results (or a recording changed)."""
+        from .checks import load_peaks
+        from .estimate import calibration_matches, read_calibration
+        from .run import PHANTOM, calibration_groups, group_folder_name, up_to_date, why_not_calibrated
+        from .volume import DEFAULT_GAP_MS
+
+        noun = "no volume is estimated" if purpose == "volume" else "no size is predicted"
         if self.mode == "folder":
-            return []
+            return dict(state="none", reason=FOLDER_REASON)
+        own = m[m["id"] == r.id] if purpose == "volume" else m[m["sample"].astype(str) == str(r.sample)]
+        if (own["role"] == REFERENCE).any():
+            return dict(state="none", reason=f"This recording is marked as a reference in the list of recordings, so "
+                                             f"{noun} for it.")
+        keys = list(dict.fromkeys(zip(own["material"], own["concentration"])))
+        if len(keys) > 1:
+            return dict(state="none", reason=f"The recordings of the sample \"{r.sample}\" are of different kinds ("
+                        + ", ".join(_kind_text(k) for k in keys) + "), so one size cannot be predicted for them.")
+        key = keys[0]
+        groups = {k: g for k, g in calibration_groups(m)}
+        if key not in groups:
+            return dict(state="none", reason=f"There are no recordings of {_kind_text(key)} with a known amount, so "
+                                             "there is nothing to compare this recording with yet.")
+        g = groups[key]
+        need_keys = [key] + [k for k in groups if k[0].lower() == PHANTOM and k[1] == key[1] and k != key]
+        ids = list(dict.fromkeys(list(own["id"]) + [i for k in need_keys for i in groups[k]["id"]]))
+        rowmap = {x.id: x for x in m.itertuples()}
+        not_up = [i for i in ids if not up_to_date(rowmap[i].full_path, self.results_folder(i), i, self.threshold)]
+        folder = os.path.join(self.out, "calibration", group_folder_name(*key))
+        cal_path = os.path.join(folder, "calibration.json")
+        reason, cal = None, None
+        try:
+            cal = read_calibration(folder)
+        except (OSError, ValueError):
+            reason = "missing"
+        if reason is None:
+            try:
+                same_settings = ([float(x) for x in cal.get("thresholds", [])] == [self.threshold]
+                                 and float(cal.get("merge_gap_ms", -1)) == float(DEFAULT_GAP_MS))
+            except (TypeError, ValueError):
+                same_settings = False
+            if not same_settings:
+                reason = "threshold"
+            elif not calibration_matches(cal, g, self.threshold, DEFAULT_GAP_MS):
+                reason = "list"
+            elif any(i in not_up for i in g["id"]) or self._newer_peaks(g, cal_path):
+                reason = "recording"
+        own_not_up = [i for i in own["id"] if i in not_up]
+        if reason is None and not own_not_up:
+            return dict(state="ready", key=key, folder=folder, cal=cal, g=g, own=own)
+        if reason is None:
+            return dict(state="prepare", reason="own", why=self._stage(purpose, "own"), ids=own_not_up, keys=[])
+        if not [i for i in g["id"] if i in not_up]:     # analysing cannot help: can the group be calibrated at all?
+            if peaks is None:
+                peaks, _ = load_peaks(m, self.out, self.threshold)
+            why = why_not_calibrated(g, peaks)
+            if why:
+                what = "The volume cannot be estimated yet" if purpose == "volume" else "No size can be predicted yet"
+                return dict(state="none", reason=f"{what}: the recordings of {_kind_text(key)} with a known amount "
+                                                 f"are not enough ({why}).")
+        return dict(state="prepare", reason=reason, why=self._stage(purpose, reason), ids=not_up, keys=need_keys)
+
+    @staticmethod
+    def _stage(purpose: str, reason: str) -> str:
+        if reason == "missing":
+            return f"Preparing {WHAT[purpose]}; first time only"
+        return f"Preparing {WHAT[purpose]}: {STALE[reason]}"
+
+    def _newer_peaks(self, g: pd.DataFrame, cal_path: str) -> bool:
+        try:
+            t = os.path.getmtime(cal_path)
+        except OSError:
+            return True
+        for rid in g["id"]:
+            p = os.path.join(self.results_folder(rid), f"{rid}_peaks.csv")
+            try:
+                if os.path.getmtime(p) > t:
+                    return True
+            except OSError:
+                continue
+        return False
+
+    @staticmethod
+    def _public(st: dict) -> dict:
+        if st["state"] == "prepare":
+            return {"state": "prepare", "why": st["why"]}
+        return {"state": st["state"], "reason": st.get("reason", "")}
+
+    def start_prepare(self, rid: str, purpose: str) -> dict:
+        from .run import analyse_rows, calibrate_groups
+        from .volume import DEFAULT_GAP_MS
+
+        if purpose not in WHAT:
+            raise ViewerError("\"for\" must be volume or size.", 400)
         m = self.rows()
-        out = []
-        for sample, g in m[m["role"] != REFERENCE].groupby("sample", sort=False):
-            blank = bool((g["role"] == "estimate").all())
-            unit = next((u for u in g["unit"] if u), "")
-            known = None if blank else float(g["amount"].iloc[0])
-            out.append(dict(sample=str(sample), ids=list(g["id"]),
-                            group=group_name(g["material"].iloc[0], g["concentration"].iloc[0]), blank=blank,
-                            known=f"{known:g} {unit}".strip() if known is not None else ""))
-        return sorted(out, key=lambda s: 0 if s["blank"] else 1)
+        r = self.row(rid, m)
+        st = self.needs(r, purpose, m)
+        if st["state"] != "prepare":
+            return {"ready": True, **self._public(st)}
+        stage = st["why"]
+        rowmap = {x.id: x for x in m.itertuples()}
+        unconverted = [rowmap[i] for i in st["ids"]
+                       if V.cache_status(rowmap[i].full_path, self.cache_dir)["status"] != V.READY]
+        note = ""
+        if unconverted:
+            total = sum(os.path.getsize(os.path.realpath(x.full_path)) for x in unconverted)
+            note = (f"{len(unconverted)} file{'' if len(unconverted) == 1 else 's'} must be converted first. "
+                    + V.conversion_note(total, self.cache_dir))
 
-    def start_predict(self, sample: str) -> dict:
-        if self.mode == "folder":
-            raise ViewerError("Predict needs a manifest. Start the viewer with --manifest manifest.csv.", 400)
-        m = self.rows()
-        rows = m[m["sample"].astype(str) == str(sample)]
-        if rows.empty:
-            raise ViewerError(f"There is no sample \"{sample}\" in the manifest.", 404)
-        if (rows["role"] == REFERENCE).any():
-            raise ViewerError(f"\"{sample}\" is a reference recording; reference recordings are not estimated.", 400)
-        need = [r.id for r in rows.itertuples() if not self.up_to_date(r)]
-        if not need:
-            return {"result": self.predict(str(sample))}
+        def fn(job):
+            self._drop_unready_loaded()
+            n = len(st["ids"])
+            top = 0.85 if st["keys"] else 0.98
+            job.update(stage=stage, progress=0.02, note=note)
+            if n:
+                count = {"i": 0}
 
-        def job_fn(job):
-            from .run import analyse_rows
+                def on_line(line):
+                    if line.strip().startswith("[") and "/" in line[:10] and "]" in line[:10]:
+                        count["i"] += 1
+                        job.update(stage=f"{stage} ({count['i']} of {n} recordings read)",
+                                   progress=0.02 + (top - 0.02) * count["i"] / n)
 
-            job.update(stage=f"Analysing {', '.join(need)}", progress=0.05)
-            with contextlib.redirect_stdout(_JobLog(job)):
-                analyse_rows(m, self.out, self.threshold, self.cache_dir, only=need)
-            job.update(stage="Estimating", progress=0.9)
-            return self.predict(str(sample))
+                log = _JobLog(job, on_line)
+                with contextlib.redirect_stdout(log):
+                    done = analyse_rows(m, self.out, self.threshold, self.cache_dir, only=st["ids"])
+                log.flush()
+                failed = [x for x in done if x["status"] == "failed"]
+                if failed:
+                    x = failed[0]
+                    raise JobError(f"The recording \"{x['id']}\" could not be read, so {WHAT[purpose]} cannot be "
+                                   f"made: {_plain_job_error(x.get('text', ''))}")
+            if st["keys"]:
+                job.update(stage=f"{stage} (comparing with the recordings of known amount)", progress=0.88, note="")
+                log = _JobLog(job)
+                with contextlib.redirect_stdout(log):
+                    made, skipped = calibrate_groups(m, self.out, self.threshold, self.manifest, DEFAULT_GAP_MS,
+                                                     only=set(st["keys"]))
+                log.flush()
+                main = group_name(*st["keys"][0])
+                if not any(d["name"] == main for d in made):
+                    why = next((w for name, w in skipped if name == main), "it could not be made")
+                    raise JobError(f"{WHAT[purpose][0].upper() + WHAT[purpose][1:]} cannot be made: the recordings "
+                                   f"of {_kind_text(st['keys'][0])} with a known amount are not enough ({why}).")
+            return {"done": True, "purpose": purpose, "id": r.id}
 
         try:
-            job = self.jobs.start("predict", f"Predict \"{sample}\"", job_fn, key=str(sample))
+            job = self.jobs.start("prepare", stage, fn, key=r.id)
         except Busy as e:
             raise ViewerError(str(e), 409)
-        return {"job": job.to_dict()}
+        return {"ready": False, "job": job.to_dict()}
 
-    def predict(self, sample: str) -> dict:
+    # ---------------------------------------------------------------- card 3
+    def volume(self, rid: str) -> dict:
+        """The volume of one recording on its own (estimate.estimate_one with only its row), each pass, and more."""
+        from . import estimate as E
+        from .checks import load_peaks
+        from .volume import DEFAULT_GAP_MS, pass_features, split_passes
+
+        m = self.rows()
+        r = self.row(rid, m)
+        peaks, _ = load_peaks(m, self.out, self.threshold) if self.mode == "manifest" else ({}, {})
+        st = self.needs(r, "volume", m, peaks)
+        if st["state"] != "ready":
+            return self._public(st)
+        cal, own = st["cal"], st["own"]
+        out = E.estimate_one(r.id, own, peaks, cal)
+        if isinstance(out, str):
+            if out.startswith("no valid peaks"):
+                return {"state": "none", "reason": "This recording has no peaks, so its volume cannot be estimated."}
+            return {"state": "none", "reason": f"The volume cannot be estimated: {out}."}
+        unit = cal.get("unit", "") or ""
+        k = cal["calibration"]["n_clu"]["k_per_unit"]
+        v = peaks[r.id]
+        parts, split_note = split_passes(v["time_s"].to_numpy(), int(r.passes))
+        per = [pass_features(v.iloc[ix], DEFAULT_GAP_MS)["n_clu"] / k for ix in parts]
+        x = float(out["estimate"]["n_clu"])
+        word = "volume" if unit.lower() in VOLUME_UNITS else "amount"
+        sentence = f"Estimated {word}: {fmt(x, unit)}"
+        per_pass = (f"per suction pass: {', '.join(fmt(p) for p in per)} {unit}".rstrip() if len(per) > 1 else "")
+        known_line = ""
+        if out["known"] is not None:
+            known, diff = f"{out['known']:g} {unit}".strip(), f"{x - out['known']:+.2f} {unit}".strip()
+            known_line = f"Known amount: {known}; difference: {diff}"
+        name = group_name(*st["key"])
+        from .run import group_folder_name
+
+        fname = group_folder_name(*st["key"])
+        report = (self.results_url("calibration", fname, "report.html")
+                  if os.path.exists(os.path.join(st["folder"], "report.html")) else "")
+        check_path = os.path.join(self.out, "check_report.txt")
+        return {"state": "ready", "id": r.id, "sentence": sentence, "per_pass": per_pass, "known_line": known_line,
+                "estimate": x, "per_pass_values": per, "unit": unit, "known": out["known"],
+                "more": {"group": name, "group_sentence": self._group_sentence(st["g"], st["folder"], cal, name),
+                         "facts_confirmed": bool(out["confirmed"]), "warnings": list(out["warnings"]),
+                         "split_note": split_note or "", "report": report,
+                         "checks": V.check_lines(check_path, r.id),
+                         "checks_note": "" if os.path.exists(check_path) else
+                         "The checks have not been run yet; press Update all results.",
+                         "update": self.update_text(m),
+                         "index": os.path.exists(os.path.join(self.out, "index.html"))}}
+
+    @staticmethod
+    def _group_sentence(g: pd.DataFrame, folder: str, cal: dict, name: str) -> str:
+        """How good the method is for this kind of recording: the sentence run prints for the group."""
+        from .run import error_sentence
+
+        try:
+            res = pd.read_csv(os.path.join(folder, "estimates.csv"), dtype={"sample": str})
+            text = error_sentence(name, g, res, cal["accuracy"], cal.get("unit", ""))
+        except Exception:                           # a missing or old table: no sentence rather than an error
+            return ""
+        return text + ("" if cal.get("facts_confirmed", True) else " (facts unconfirmed)") + "."
+
+    # ---------------------------------------------------------------- card 4
+    def predict_for(self, rid: str) -> dict:
+        """Card 4: the prediction of the whole sample of a recording, or what is needed first."""
+        from .checks import load_peaks
+
+        m = self.rows()
+        r = self.row(rid, m)
+        peaks, _ = load_peaks(m, self.out, self.threshold) if self.mode == "manifest" else ({}, {})
+        st = self.needs(r, "size", m, peaks)
+        if st["state"] != "ready":
+            return self._public(st)
+        res = self.predict(str(r.sample), m)
+        if "reason" in res:
+            return {"state": "none", "reason": res["reason"]}
+        return {"state": "ready", "id": r.id, **res}
+
+    def predict(self, sample: str, m: pd.DataFrame | None = None) -> dict:
         """The estimate of one sample, exactly as the estimate command makes it (estimate.estimate_samples)."""
         from . import estimate as E
         from .checks import load_peaks
         from .run import calibration_groups, group_folder_name, why_not_calibrated
         from .volume import DEFAULT_GAP_MS
 
-        m = self.rows()
+        m = self.rows() if m is None else m
         rows = m[m["sample"].astype(str) == sample]
         peaks, _ = load_peaks(m, self.out, self.threshold)
         groups = {key: g for key, g in calibration_groups(m)}
@@ -452,11 +719,9 @@ class Viewer:
                 if E.calibration_matches(cal, g, self.threshold, DEFAULT_GAP_MS):
                     calibrations[name] = cal
                 else:
-                    not_calibrated[name] = ("the saved calibration does not match the manifest any more; press Run "
-                                            "everything in step 3")
+                    not_calibrated[name] = "the saved calibration does not match the manifest any more"
             else:
-                not_calibrated[name] = (why_not_calibrated(g, peaks)
-                                        or "it has not been calibrated yet; press Run everything in step 3")
+                not_calibrated[name] = why_not_calibrated(g, peaks) or "it has not been calibrated yet"
         for key in dict.fromkeys(zip(rows["material"], rows["concentration"])):
             if key not in groups:
                 not_calibrated[group_name(*key)] = (f"the manifest has no recordings of {group_name(*key)} with a "
@@ -483,15 +748,25 @@ class Viewer:
             figure_problem = ""
         x, unit = float(r["estimate"]["n_clu"]), r["unit"]
         low, high = max(0.0, x - r["typical"]), x + r["typical"]
-        not_reliable = bool(r["warnings"])
+        not_reliable = bool(r["level_differs"] or r["setup_differs"])     # only the guards; not unconfirmed facts
         headline = (f"Predicted size: {fmt(x, unit)} (likely between {fmt(low)} and {fmt(high, unit)})"
                     + (" (not reliable)" if not_reliable else ""))
-        known_line = ""
+        known_line, loo_line = "", ""
         if r["known"] is not None:
             known_line = f"Known amount: {r['known']:g} {unit}; difference: {x - r['known']:+.2f} {unit}".rstrip()
+            if r.get("loo") is not None:
+                loo_line = (f"Estimated without this sample in the method (leave one sample out): "
+                            f"{fmt(r['loo'], unit)}; difference: {r['loo'] - r['known']:+.2f} {unit}".rstrip())
+        unconfirmed_line = ""
+        if not r["confirmed"]:
+            what = "weights" if unit.lower() in MASS_UNITS else ("volumes" if unit.lower() in VOLUME_UNITS
+                                                                 else "amounts")
+            unconfirmed_line = f"Based on {r['material']} {what} that are not confirmed."
         return {"sample": sample, "group": r["group"], "unit": unit, "estimate": x, "low": low, "high": high,
                 "typical": r["typical"], "worst": r["worst"], "in_range": bool(r["in_range"]), "ids": r["ids"],
-                "known": r["known"], "headline": headline, "not_reliable": not_reliable, "known_line": known_line,
+                "known": r["known"], "loo": r.get("loo"), "headline": headline, "not_reliable": not_reliable,
+                "guard_sentence": guard_sentence(r), "unconfirmed_line": unconfirmed_line,
+                "known_line": known_line, "loo_line": loo_line,
                 "block": r["block"], "warnings": list(r["warnings"]), "confirmed": bool(r["confirmed"]),
                 "figure": figure, "figure_problem": figure_problem,
                 "text_file": self.results_url(VIEWER_FOLDER, stem + ".txt")}
@@ -505,19 +780,37 @@ class Viewer:
         m = self.rows()
         entry = next((u for u in self.unlisted(m) if u["token"] == form.token), None)
         if entry is None:
-            raise ViewerError("This recording is not in the list of recordings outside the manifest any more. "
-                              "Reload the page.", 404)
+            raise ViewerError("This recording is not in the list of new files any more. Reload the page.", 404)
         try:
             added = add_rows(self.manifest, [entry["path"]], form.material, form.concentration, form.amount,
                              form.unit, form.passes, form.sample, form.source.strip() or VIEWER_SOURCE, form.notes,
                              form.id, cache_dir=self.cache_dir)
         except ManifestError as e:
-            raise ViewerError("Nothing was added: " + "; ".join(e.problems) + ".", 400)
+            text = "; ".join(e.problems)
+            for flag, word in FORM_WORDS:
+                text = text.replace(flag, word)
+            raise ViewerError("Nothing was added: " + text + ".", 400)
         r = next(added.itertuples())
-        amount = "blank (to estimate)" if math.isnan(r.amount) else f"{r.amount:g} {r.unit}".strip()
+        amount = "blank (to predict)" if math.isnan(r.amount) else f"{r.amount:g} {r.unit}".strip()
         return {"id": r.id, "row": int(r.row), "sentence": f"Added \"{r.id}\" to the manifest (row {r.row}): "
                 f"{group_name(r.material, r.concentration)}, amount {amount}, {r.passes} pass(es), sample "
-                f"\"{r.sample}\", source \"{r.source}\". Next: press Open, or Run everything in step 3."}
+                f"\"{r.sample}\", source \"{r.source}\"."}
+
+
+def guard_sentence(r: dict) -> str:
+    """Why a prediction is not reliable, in one plain sentence ('' when no guard fired)."""
+    parts = []
+    ratio = r.get("level_ratio")
+    if r.get("level_differs") and ratio is not None and math.isfinite(ratio):
+        parts.append(f"this sample's peaks are {abs(1 - ratio) * 100:.0f} percent "
+                     f"{'weaker' if ratio < 1 else 'stronger'} than in the samples the method was made from")
+    if r.get("setup_differs"):
+        parts.append(("its" if parts else "this sample's") + " two sensor channels compare differently than in "
+                     "those samples (it may have been recorded with another setup)")
+    if not parts:
+        return ""
+    text = ", and ".join(parts) + ", so the answer may be wrong."
+    return text[0].upper() + text[1:]
 
 
 RUN_STAGES = (("Checks of ", "Checking the results", 0.82), ("Estimates of ", "Estimating the unknown samples", 0.94),
@@ -572,6 +865,11 @@ def _validation_message(exc: RequestValidationError) -> str:
     return "The request is not valid: " + "; ".join(parts) + "."
 
 
+def _check_window(start: float, length: float, threshold: float) -> None:
+    if not (math.isfinite(start) and math.isfinite(length) and math.isfinite(threshold)) or threshold <= 0:
+        raise ViewerError("Start, length and threshold must be numbers (the threshold above 0).", 400)
+
+
 def create_viewer(manifest: str | None = None, out: str = "results", cache_dir: str = "cache",
                   data_dir: str | None = None, threshold: float = ANALYSIS_THRESHOLD) -> FastAPI:
     v = Viewer(manifest, out, cache_dir, data_dir, threshold)
@@ -579,7 +877,7 @@ def create_viewer(manifest: str | None = None, out: str = "results", cache_dir: 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
         yield
-        v.stop()                                # stopping the viewer also stops a running Run everything
+        v.stop()                                # stopping the viewer also stops a running update
 
     app = FastAPI(title="suctionpeaks viewer", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.viewer = v
@@ -619,8 +917,8 @@ def create_viewer(manifest: str | None = None, out: str = "results", cache_dir: 
         root = os.path.realpath(v.out)
         full = os.path.realpath(os.path.join(root, rel))
         if rel in ("", "index.html") and not os.path.exists(os.path.join(root, "index.html")):
-            return _plain_page("There is no results index yet. Press Run everything in step 3 of the viewer; it "
-                               "writes results/index.html.", 404)
+            return _plain_page("There is no results index yet. Press \"Update all results\" in the viewer (card 3, "
+                               "under \"See more information about this\"); it writes results/index.html.", 404)
         if not (full == root or full.startswith(root + os.sep)):
             raise ViewerError("Only files inside the results folder can be shown.", 404)
         if os.path.isdir(full):
@@ -638,10 +936,7 @@ def create_viewer(manifest: str | None = None, out: str = "results", cache_dir: 
 
     @app.get("/api/recordings")
     def recordings():
-        m = v.rows()
-        return {"mode": v.mode, "recordings": [v.recording_info(r) for r in m.itertuples()],
-                "unlisted": [dict(token=u["token"], name=u["name"], folder=os.path.relpath(u["folder"]),
-                                  size=V.size_text(u["size_bytes"])) for u in v.unlisted(m)]}
+        return v.listing()
 
     @app.post("/api/recordings/{rid}/open")
     def open_recording(rid: str):
@@ -650,19 +945,43 @@ def create_viewer(manifest: str | None = None, out: str = "results", cache_dir: 
     @app.get("/api/recordings/{rid}/overview")
     def overview(rid: str):
         r, s = v.opened(rid)
-        data = V.overview(s["rec"], s["peaks"], int(r.passes), s["plateaus"])
-        counts = V.summary_counts(v.out, r.id, v.threshold) if v.mode == "manifest" else None
-        data.update(id=r.id, passes_in_manifest=int(r.passes), counts=counts, open_sentence=s["result"]["sentence"],
-                    threshold=v.threshold,
-                    counts_note="" if counts else "No results for this recording yet: press Open in step 1.")
-        return data
+        counts = V.summary_counts(v.out, r.id, v.threshold) if v.mode == "manifest" else s.get("counts")
+        return v.overview(s, int(r.passes), r.id, counts, from_file=True)
 
     @app.get("/api/recordings/{rid}/window")
     def window(rid: str, start: float = 0.0, length: float = 5.0, threshold: float = ANALYSIS_THRESHOLD,
                channel: int = 2):
-        r, s = v.opened(rid)
-        if not (math.isfinite(start) and math.isfinite(length) and math.isfinite(threshold)) or threshold <= 0:
-            raise ViewerError("Start, length and threshold must be numbers (the threshold above 0).", 400)
+        _, s = v.opened(rid)
+        _check_window(start, length, threshold)
+        return V.window(s["rec"], s["base"], s["plateaus"], s["peaks"], start, length, threshold, channel,
+                        v.threshold)
+
+    @app.get("/api/recordings/{rid}/volume")
+    def volume(rid: str):
+        return v.volume(rid)
+
+    @app.post("/api/recordings/{rid}/predict")
+    def predict(rid: str):
+        return v.predict_for(rid)
+
+    @app.post("/api/recordings/{rid}/prepare")
+    def prepare(rid: str, purpose: str = Query("volume", alias="for")):
+        return v.start_prepare(rid, purpose)
+
+    @app.post("/api/new/{token}/open")
+    def open_new(token: str):
+        return v.start_open_new(token)
+
+    @app.get("/api/new/{token}/overview")
+    def overview_new(token: str):
+        s = v.opened_new(token)
+        return v.overview(s, 1, s["result"]["id"])
+
+    @app.get("/api/new/{token}/window")
+    def window_new(token: str, start: float = 0.0, length: float = 5.0, threshold: float = ANALYSIS_THRESHOLD,
+                   channel: int = 2):
+        s = v.opened_new(token)
+        _check_window(start, length, threshold)
         return V.window(s["rec"], s["base"], s["plateaus"], s["peaks"], start, length, threshold, channel,
                         v.threshold)
 
@@ -685,18 +1004,6 @@ def create_viewer(manifest: str | None = None, out: str = "results", cache_dir: 
     @app.post("/api/run")
     def run_everything():
         return v.start_run()
-
-    @app.get("/api/calibration")
-    def calibration():
-        return v.calibration()
-
-    @app.get("/api/predict/samples")
-    def predict_samples():
-        return {"samples": v.samples(), "mode": v.mode}
-
-    @app.post("/api/predict")
-    def predict(form: PredictForm):
-        return v.start_predict(form.sample)
 
     if v.mode == "folder":
         from .server import add_legacy_routes

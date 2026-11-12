@@ -172,7 +172,7 @@ def main(argv=None) -> int:
     v.add_argument("--manifest", default=None, help="the table of facts (default manifest.csv)")
     v.add_argument("--out", default="results", help="root results folder (default results)")
     v.add_argument("--data-dir", default=None, help="older use: list the recordings of this folder without a manifest "
-                                                    "(steps 3 and 4 then need a manifest)")
+                                                    "(cards 3 and 4 then need a manifest)")
     v.add_argument("--cache-dir", default="cache")
     v.add_argument("--port", type=int, default=8000)
     v.add_argument("--host", default="127.0.0.1", help="only 127.0.0.1 (or localhost): the viewer is for this "

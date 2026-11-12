@@ -7,122 +7,145 @@
 <link rel="stylesheet" href="/static/style.css">
 <script src="/static/vendor/plotly-2.35.2.min.js"></script>
 </head>
-<body>
-<header class="top">
-  <span class="brand">Suction signal viewer</span>
-  <nav id="steps" aria-label="steps">
-    <a href="#tab1" data-tab="1">1 Open a recording</a>
-    <a href="#tab2" data-tab="2">2 See the peaks</a>
-    <a href="#tab3" data-tab="3">3 Estimate the volume</a>
-    <a href="#tab4" data-tab="4">4 Predict a tumour size</a>
+<body class="home">
+<header id="top" class="top">
+  <h1 class="brand">Suction signal viewer</h1>
+
+  <div class="pick-row">
+    <div class="picker" id="picker">
+      <label for="pick-input" class="sr-only">Recording</label>
+      <input id="pick-input" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+             aria-controls="pick-list" autocomplete="off" spellcheck="false"
+             placeholder="Pick a recording (type to search)">
+      <button id="pick-arrow" class="pick-arrow" type="button" tabindex="-1" aria-label="Show all recordings">&#9662;</button>
+      <div id="pick-list" class="pick-list" role="listbox" aria-label="Recordings" hidden></div>
+    </div>
+    <button id="open-btn" type="button">Open</button>
+  </div>
+
+  <div class="status-area" aria-live="polite">
+    <p id="hint" class="hint">Any recording works. The first time one is opened it is converted to a fast copy; after that it opens at once.</p>
+    <p id="first-note" class="hint" hidden></p>
+    <div id="open-progress" class="progress-line" hidden>
+      <progress max="1" value="0"></progress> <span class="stage"></span> <span class="note"></span>
+    </div>
+    <p id="open-line" class="open-line" hidden></p>
+    <p id="top-error" class="error" role="alert" hidden></p>
+  </div>
+
+  <nav id="cards" class="cards" aria-label="What to look at">
+    <button type="button" class="card" data-card="peaks" aria-pressed="false">
+      <span class="card-num">2</span><span class="card-title">See the peaks</span>
+      <span class="card-what">The whole recording and every peak in it, up close.</span>
+    </button>
+    <button type="button" class="card" data-card="volume" aria-pressed="false">
+      <span class="card-num">3</span><span class="card-title">Estimate the volume</span>
+      <span class="card-what">How much was sucked up, worked out from the number of peaks.</span>
+    </button>
+    <button type="button" class="card" data-card="size" aria-pressed="false">
+      <span class="card-num">4</span><span class="card-title">Predict a tumour size</span>
+      <span class="card-what">The size of the sample this recording belongs to.</span>
+    </button>
   </nav>
-  <a id="all-results" href="/results/index.html" target="_blank" rel="noopener">All results</a>
+  <p id="pick-first" class="pick-first" role="status" hidden>Pick a recording first.</p>
 </header>
 
-<div id="jobbar" hidden>
-  <span id="job-title"></span>
-  <progress id="job-progress" max="1" value="0"></progress>
-  <span id="job-stage"></span>
-  <span id="job-note" class="note"></span>
-  <button id="job-log-toggle" class="secondary small" type="button">show log</button>
-  <pre id="job-log" hidden></pre>
-</div>
+<main id="content" hidden>
+  <!-- 2 See the peaks -->
+  <section id="card-peaks" class="card-view" data-card="peaks" hidden>
+    <div class="main">
+      <p id="peaks-headline" class="headline"></p>
+      <p class="hint">Peaks that overlap are counted as one group, so a person may count more peaks by eye.</p>
+      <div class="controls compact">
+        <button id="btn-first" type="button" class="secondary">first peak</button>
+        <button id="btn-back" type="button" class="secondary">&#9664; back</button>
+        <button id="btn-next" type="button" class="secondary">next &#9654;</button>
+        <button id="btn-pass" type="button" class="secondary">next pass</button>
+        <label class="inline">Window <select id="win-length">
+          <option value="0.05">0.05 s</option><option value="0.1">0.1 s</option><option value="0.2">0.2 s</option>
+          <option value="0.5">0.5 s</option><option value="1">1 s</option><option value="2">2 s</option>
+          <option value="5" selected>5 s</option><option value="10">10 s</option><option value="20">20 s</option>
+          <option value="60">60 s</option><option value="120">120 s</option></select></label>
+      </div>
+      <div id="overview" class="plot overview"></div>
+      <div id="detail" class="plot detail"></div>
+      <p id="win-caps" class="warn-text" hidden></p>
+      <p class="error" hidden></p>
+    </div>
+    <button type="button" class="more-toggle" aria-expanded="false" aria-controls="more-peaks">See more information about this</button>
+    <div id="more-peaks" class="more" hidden>
+      <div class="controls">
+        <label>Channel <select id="channel"><option value="2">adc2</option><option value="1">adc1</option></select></label>
+        <label>Threshold <input id="threshold" type="number" value="85" min="1" step="5"></label>
+        <button id="btn-detect" type="button" class="secondary">find peaks again</button>
+        <span class="hint">A threshold typed here only changes this window; nothing is saved.</span>
+      </div>
+      <p id="win-sentence" class="sentence"></p>
+      <p id="win-note" class="hint"></p>
+      <p id="pass-line" class="hint"></p>
+      <p id="rec-counts" class="hint"></p>
+      <p id="open-sentence" class="hint"></p>
+      <p class="hint">Top plot: the whole recording. Green bands: the suction passes. Red: plateaus (a piece stuck at a sensor). The blue box is the window shown below: click to move it, drag across the top plot to zoom to that part, or drag the box. The left and right arrow keys move the window. A <b>peak cluster</b> is one blob of overlapping pieces: detections closer than 50 ms count as one cluster, and the page calls each cluster one peak group. Small dots: detections. Large markers: the tallest detection of each cluster. Grey crosses: detections inside a plateau, which are not counted.</p>
+      <div class="table-wrap short"><table id="cluster-table">
+        <thead><tr><th>Cluster</th><th class="num">Time (s)</th><th class="num">Height</th><th class="num">Width (ms)</th><th class="num">Delay (ms)</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </section>
 
-<main>
-<!-- 1 -->
-<section id="tab1" class="tab" data-tab="1">
-  <p class="intro">This page does four things.
-    <b>1 Open a recording</b>: any size, the first time takes a while, after that it is fast.
-    <b>2 See the peaks.</b> <b>3 Estimate the volume.</b> <b>4 Predict a tumour size.</b></p>
-  <h1>1 Open a recording</h1>
-  <p class="what">Choose a recording from the list and press Open. The first time, it is converted to a fast copy and its peaks are found; after that it opens at once.</p>
-  <div class="error" hidden></div>
-  <p id="open-line" class="ok" hidden></p>
-  <div class="table-wrap"><table id="rec-table">
-    <thead><tr><th>Id</th><th>Material</th><th>Amount</th><th>Size</th><th>Status</th><th>Results</th><th></th></tr></thead>
-    <tbody></tbody>
-  </table></div>
-  <p class="note">Status: <b>not converted</b> = never opened (the first Open converts it); <b>ready</b> = opens at once; <b>out of date</b> = the file changed since it was converted, so Open converts it again. Results: "up to date" means its peaks are saved in the results folder.</p>
-  <h2 id="unlisted-title">Recordings not in the manifest</h2>
-  <p class="what">Files in the data folders that look like recordings (by their content, whatever their name) but have no row in manifest.csv. Fill in what you know and press "Add to the manifest". Leave the amount blank for a recording whose size you want to predict.</p>
-  <div id="unlisted"></div>
-</section>
+  <!-- 3 Estimate the volume -->
+  <section id="card-volume" class="card-view" data-card="volume" hidden>
+    <div class="main">
+      <div class="progress-line busy" hidden><progress max="1" value="0"></progress> <span class="stage"></span> <span class="note"></span></div>
+      <p class="headline answer"></p>
+      <p class="sub per-pass" hidden></p>
+      <p class="sub known" hidden></p>
+      <p class="reason" hidden></p>
+      <div class="form-box" hidden></div>
+      <p class="error" hidden></p>
+    </div>
+    <button type="button" class="more-toggle" aria-expanded="false" aria-controls="more-volume" hidden>See more information about this</button>
+    <div id="more-volume" class="more" hidden>
+      <h2>How good the method is for this kind of recording</h2>
+      <p class="group-sentence"></p>
+      <div class="warn warnings" hidden></div>
+      <p class="hint split-note" hidden></p>
+      <h2>Checks that concern this recording</h2>
+      <pre class="checks"></pre>
+      <h2>Update all results</h2>
+      <p class="update-text hint"></p>
+      <div class="controls"><button type="button" class="btn-update">Update all results</button>
+        <a class="all-results" href="/results/index.html" target="_blank" rel="noopener">All results</a></div>
+      <div class="progress-line run-progress" hidden><progress max="1" value="0"></progress> <span class="stage"></span></div>
+      <p class="run-line ok" hidden></p>
+      <pre class="run-log log" hidden></pre>
+      <h2>The calibration report of this group</h2>
+      <div class="report-box"></div>
+    </div>
+  </section>
 
-<!-- 2 -->
-<section id="tab2" class="tab" data-tab="2" hidden>
-  <h1>2 See the peaks</h1>
-  <p class="what">See the peaks of one recording: the whole recording at the top, a short window of it below, and the peak clusters of that window in the table.</p>
-  <div class="error" hidden></div>
-  <div class="controls">
-    <label>Recording <select id="rec-select"></select></label>
-    <span id="rec-counts" class="counts"></span>
-    <button id="rec-open" type="button" hidden>Open</button>
-  </div>
-  <div class="controls">
-    <button id="btn-first" type="button" class="secondary">first peak</button>
-    <button id="btn-back" type="button" class="secondary">&#9664; back</button>
-    <button id="btn-next" type="button" class="secondary">next &#9654;</button>
-    <button id="btn-pass" type="button" class="secondary">next pass</button>
-    <label>Window <select id="win-length">
-      <option value="0.05">0.05 s</option><option value="0.1">0.1 s</option><option value="0.2">0.2 s</option>
-      <option value="0.5">0.5 s</option><option value="1">1 s</option><option value="2">2 s</option>
-      <option value="5" selected>5 s</option><option value="10">10 s</option><option value="20">20 s</option>
-      <option value="60">60 s</option><option value="120">120 s</option></select></label>
-    <label>Channel <select id="channel"><option value="2">adc2</option><option value="1">adc1</option></select></label>
-    <label>Threshold <input id="threshold" type="number" value="85" min="1" step="5"></label>
-    <button id="btn-detect" type="button" class="secondary">find peaks again</button>
-  </div>
-  <p id="open-line2" class="ok" hidden></p>
-  <p id="pass-line" class="note"></p>
-  <div id="overview" class="plot overview"></div>
-  <p class="note">Top: the whole recording. Green bands: the suction passes. Red: plateaus (a piece stuck at a sensor). The blue box is the window shown below: click to move it, drag across the top plot to zoom to that part, or drag the box. Left and right arrow keys move the window.</p>
-  <div id="detail" class="plot detail"></div>
-  <p id="win-sentence" class="sentence"></p>
-  <p id="win-caps" class="warn-text" hidden></p>
-  <p id="win-note" class="note"></p>
-  <p class="note">A <b>peak cluster</b> is one blob of overlapping pieces: detections closer than 50 ms count as one cluster. Small dots: detections. Large markers: the tallest detection of each cluster (its head). Grey crosses: detections inside a plateau, which are not counted. Scroll on the plot to zoom, drag to move.</p>
-  <div class="table-wrap short"><table id="cluster-table">
-    <thead><tr><th>Cluster</th><th>Time (s)</th><th>Height</th><th>Width (ms)</th><th>Delay (ms)</th></tr></thead>
-    <tbody></tbody>
-  </table></div>
-</section>
-
-<!-- 3 -->
-<section id="tab3" class="tab" data-tab="3" hidden>
-  <h1>3 Estimate the volume</h1>
-  <p class="what">Estimate the volume: each material and concentration gets a calibration line made from the recordings with a known amount. Run everything makes or updates them.</p>
-  <div class="error" hidden></div>
-  <div id="age" class="warn" hidden></div>
-  <div class="controls">
-    <button id="btn-run" type="button">Run everything</button>
-    <span class="note">Runs <code>python -m suctionpeaks run</code>: analyses every recording in the manifest, checks them, calibrates each group and estimates the samples without an amount. Recordings that did not change are skipped.</span>
-  </div>
-  <p id="run-line" class="ok" hidden></p>
-  <pre id="run-log" hidden></pre>
-  <div id="groups"></div>
-</section>
-
-<!-- 4 -->
-<section id="tab4" class="tab" data-tab="4" hidden>
-  <h1>4 Predict a tumour size</h1>
-  <p class="what">Predict a tumour size: choose a sample and press Predict. The answer uses the calibration of the same material and concentration.</p>
-  <div class="error" hidden></div>
-  <div class="controls">
-    <label>Sample <select id="sample-select"></select></label>
-    <button id="btn-predict" type="button">Predict</button>
-    <a href="#tab1" id="add-link">Add a new recording</a>
-  </div>
-  <div id="answer" hidden>
-    <p id="headline" class="headline"></p>
-    <p id="known-line" class="known" hidden></p>
-    <div id="answer-warn" class="warn" hidden></div>
-    <pre id="result-block" class="result"></pre>
-    <img id="predict-figure" alt="The calibration line, its samples, and the new estimate" hidden>
-    <p id="figure-problem" class="note" hidden></p>
-    <p class="note"><a id="text-file" href="#" target="_blank" rel="noopener">The RESULT block as a text file</a></p>
-  </div>
-  <p id="reason" class="reason" hidden></p>
-</section>
+  <!-- 4 Predict a tumour size -->
+  <section id="card-size" class="card-view" data-card="size" hidden>
+    <div class="main">
+      <div class="progress-line busy" hidden><progress max="1" value="0"></progress> <span class="stage"></span> <span class="note"></span></div>
+      <p class="headline answer"></p>
+      <p class="hint unconfirmed" hidden></p>
+      <div class="guard" role="note" hidden></div>
+      <p class="reason" hidden></p>
+      <div class="form-box" hidden></div>
+      <p class="error" hidden></p>
+    </div>
+    <button type="button" class="more-toggle" aria-expanded="false" aria-controls="more-size" hidden>See more information about this</button>
+    <div id="more-size" class="more" hidden>
+      <p class="sub known-line" hidden></p>
+      <p class="sub loo-line" hidden></p>
+      <div class="warn warnings" hidden></div>
+      <pre class="result block"></pre>
+      <img class="figure" alt="The calibration line, its samples, and this estimate" hidden>
+      <p class="hint figure-problem" hidden></p>
+      <p class="hint"><a class="text-file" href="#" target="_blank" rel="noopener">The RESULT block as a text file</a></p>
+    </div>
+  </section>
 </main>
 <script src="/static/app.js"></script>
 </body>

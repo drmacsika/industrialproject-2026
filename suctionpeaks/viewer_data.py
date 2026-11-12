@@ -4,8 +4,10 @@
   overview(...)                   the whole recording, at most 4000 points per channel, with passes and plateaus
   window(...)                     a short window: signal (at most 6000 points), detections and peak clusters
   find_unlisted(m, cache_dir)     recordings in the manifest's folders that are not in the manifest
-  results_age(m, out, manifest)   plain sentences when the results are older than the manifest or a recording
-  open_sentence(result)           the plain line shown after a recording was opened
+  open_sentence(result)           the plain line shown after a recording was opened (open_short: its short form)
+  recording_tag(...)              the grey tag of a recording in the picker: material and amount
+  check_lines(path, rid)          the lines of check_report.txt that name one recording
+  update_sentence(...)            what "Update all results" does, with the time it took on this computer
 
 Nothing here detects peaks in a new way or changes a number: the window uses detect.detect_range,
 detect.apply_plateaus and clusters.add_clusters exactly as the pipeline does, and the passes come from
@@ -33,7 +35,6 @@ OVERVIEW_POINTS = 4000          # points per channel in the overview (min and ma
 WINDOW_POINTS = 6000            # points of signal in the detail view (min and max of 3000 slices)
 MARKER_LIMIT = 3000             # marker points per trace
 MIN_WINDOW_S, MAX_WINDOW_S = 0.05, 120.0
-DEFAULT_CSV_MB_S = 130.0        # conversion speed when no earlier conversion tells us better (7.6 GB in about 1 minute)
 
 READY, NOT_CONVERTED, OUT_OF_DATE = "ready", "not converted", "out of date"
 _FINGERPRINTS: dict = {}        # (real path, size, mtime_ns) -> fingerprint, so a listing does not read 2 MB per file
@@ -97,8 +98,9 @@ def bytes_per_row(path: str) -> float:
     return len(head) / lines if lines else 10.0
 
 
-def conversion_speed(cache_dir: str) -> float:
-    """MB of CSV per second, from the meta files of earlier conversions (median); DEFAULT_CSV_MB_S if none."""
+def conversion_speed(cache_dir: str):
+    """MB of CSV per second, measured on this computer: the median over the meta files of earlier conversions that
+    took more than 1 s. None when there is no such conversion yet (then the time is not known)."""
     speeds = []
     try:
         names = os.listdir(cache_dir)
@@ -115,7 +117,13 @@ def conversion_speed(cache_dir: str) -> float:
                 speeds.append(size / 1e6 / secs)
         except (OSError, ValueError, TypeError, AttributeError):
             continue
-    return float(np.median(speeds)) if speeds else DEFAULT_CSV_MB_S
+    return float(np.median(speeds)) if speeds else None
+
+
+def conversion_seconds(size_bytes: float, cache_dir: str):
+    """Seconds that converting size_bytes of CSV takes on this computer, or None when no speed was measured yet."""
+    speed = conversion_speed(cache_dir)
+    return None if speed is None else size_bytes / 1e6 / speed
 
 
 # ------------------------------------------------------------------ plain numbers
@@ -139,9 +147,14 @@ def time_text(seconds: float) -> str:
 
 
 def conversion_note(size_bytes: int, cache_dir: str) -> str:
-    minutes = size_bytes / 1e6 / conversion_speed(cache_dir) / 60
+    """How long the first Open of a file of this size takes, from the speed measured on this computer."""
+    seconds = conversion_seconds(size_bytes, cache_dir)
+    if seconds is None:
+        return ("First time only: this computer has not converted a recording yet, so the time is not known; large "
+                "files take minutes.")
+    minutes = seconds / 60
     about = "less than a minute" if minutes < 1 else f"about {math.ceil(minutes)} minute{'s' if minutes > 1 else ''}"
-    return f"First time only: {about} for {size_text(size_bytes)}."
+    return f"First time only: {about} for {size_text(size_bytes)} (measured on this computer)."
 
 
 def open_sentence(r: dict) -> str:
@@ -156,6 +169,33 @@ def open_sentence(r: dict) -> str:
     if r.get("saved"):
         return f"Opened in {took}; the peaks were found and saved to the results folder. {facts}."
     return f"Opened in {took}. {facts}."
+
+
+def open_short(r: dict) -> str:
+    """The short line under the picker: "Opened 198 MB in 2 s", with "(first time only)" after a conversion."""
+    line = f"Opened {size_text(r['file_size_bytes'])} in {time_text(r['seconds'])}"
+    return line + " (first time only)" if r.get("converted") else line
+
+
+def peaks_headline(n) -> str:
+    """The main sentence of "See the peaks": the peak clusters of the whole recording, called peak groups."""
+    if n is None:
+        return "The number of peak groups is not known yet."
+    n = int(n)
+    if n == 0:
+        return "No peak groups in this recording"
+    return f"{n:,} peak group{'' if n == 1 else 's'} in this recording"
+
+
+def recording_tag(material: str, amount: float, unit: str, role: str) -> str:
+    """The grey tag of a recording in the picker: its material and amount, in plain words."""
+    if not material:
+        return "not described"
+    if role == "reference":
+        return "reference"
+    if amount is None or (isinstance(amount, float) and math.isnan(amount)):
+        return f"{material}, amount unknown"
+    return f"{material}, {amount:g} {unit}".strip()
 
 
 # ------------------------------------------------------------------ overview
@@ -353,54 +393,7 @@ def find_unlisted(m: pd.DataFrame, cache_dir: str, folders=None) -> list:
     return out
 
 
-# ------------------------------------------------------------------ age of the results
-def _when(t: float) -> str:
-    import time
-
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
-
-
-def results_time(out: str):
-    """When the last run wrote its results: the time of index.html, otherwise of the newest calibration.json."""
-    index = os.path.join(out, "index.html")
-    if os.path.exists(index):
-        return os.path.getmtime(index)
-    times = []
-    folder = os.path.join(out, "calibration")
-    if os.path.isdir(folder):
-        for g in os.listdir(folder):
-            p = os.path.join(folder, g, "calibration.json")
-            if os.path.exists(p):
-                times.append(os.path.getmtime(p))
-    return max(times) if times else None
-
-
-def results_age(m: pd.DataFrame, out: str, manifest_path: str) -> list:
-    """Plain sentences when the results are older than the manifest or than any recording ([] when they are not)."""
-    t = results_time(out)
-    if t is None:
-        return ["There are no results yet. Press Run everything."]
-    out_lines = []
-    try:
-        if os.path.getmtime(manifest_path) > t:
-            out_lines.append(f"These results ({_when(t)}) are older than \"{os.path.basename(manifest_path)}\" "
-                             f"(changed {_when(os.path.getmtime(manifest_path))}). Press Run everything to update them.")
-    except OSError:
-        pass
-    newer = []
-    for r in m.itertuples():
-        try:
-            if os.path.getmtime(os.path.realpath(r.full_path)) > t:
-                newer.append(r.id)
-        except OSError:
-            continue
-    if newer:
-        names = ", ".join(f"\"{x}\"" for x in newer[:5]) + (f" and {len(newer) - 5} more" if len(newer) > 5 else "")
-        out_lines.append(f"These results ({_when(t)}) are older than the recording{'s' if len(newer) > 1 else ''} "
-                         f"{names}. Press Run everything to update them.")
-    return out_lines
-
-
+# ------------------------------------------------------------------ saved counts
 def summary_counts(out: str, rid: str, threshold: float) -> dict | None:
     """Valid peaks and peak clusters of the whole recording, from <out>/<id>/t<threshold>/<id>_summary.json."""
     p = os.path.join(out, rid, f"t{threshold:g}", f"{rid}_summary.json")
@@ -411,3 +404,66 @@ def summary_counts(out: str, rid: str, threshold: float) -> dict | None:
         return None
     return {"peaks_valid": s.get("peaks_valid"), "clusters_valid": s.get("clusters_valid"),
             "duration_s": s.get("duration_s")}
+
+
+# ------------------------------------------------------------------ checks and the update button
+def check_lines(path: str, rid: str) -> list:
+    """The lines of a check report (check_report.txt) that name the recording rid as a whole word, each with its
+    indented continuation lines. [] when the report does not exist."""
+    import re
+
+    try:
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        return []
+    body = text.split("\n\n", 1)[1] if "\n\n" in text else text
+    blocks = []
+    for line in body.splitlines():
+        if not line.strip():
+            continue
+        if line[:1].isspace() and blocks:
+            blocks[-1].append(line)
+        else:
+            blocks.append([line])
+    word = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(rid) + r"(?![A-Za-z0-9_])")
+    return ["\n".join(b) for b in blocks if any(word.search(x) for x in b)]
+
+
+def _saved_seconds(out: str, rid: str, threshold: float):
+    """Seconds the last analysis of rid took on this computer (timings.total_s of its summary), or None."""
+    p = os.path.join(out, rid, f"t{threshold:g}", f"{rid}_summary.json")
+    try:
+        with open(p) as f:
+            return float(json.load(f)["timings"]["total_s"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def update_sentence(rows: list, out: str, threshold: float, cache_dir: str) -> str:
+    """What "Update all results" does and how long it usually takes on this computer. rows: [(id, path, up to date)]
+    of the recordings it would analyse (not the reference recordings)."""
+    what = ("Reads every recording in the list again where needed, checks them, and makes all the estimates new. ")
+    need = [(rid, path) for rid, path, up in rows if not up]
+    if not need:
+        return what + "Everything is up to date now, so it only redoes the checks and the estimates."
+    known, unknown = 0.0, []
+    for rid, path in need:
+        sec = _saved_seconds(out, rid, threshold)
+        if sec is None and cache_status(path, cache_dir)["status"] != READY:
+            try:
+                sec = conversion_seconds(os.path.getsize(os.path.realpath(path)), cache_dir)
+            except OSError:
+                sec = None
+        if sec is None:
+            unknown.append(rid)
+        else:
+            known += sec
+    n = len(need)
+    text = what + f"{n} recording{'' if n == 1 else 's'} need{'s' if n == 1 else ''} to be read again"
+    if not unknown:
+        return text + f": usually about {time_text(known)} on this computer."
+    if len(unknown) == n:
+        return text + "; this computer has not timed them yet, so the time is not known."
+    return (text + f": about {time_text(known)} on this computer, plus {len(unknown)} that "
+            f"{'has' if len(unknown) == 1 else 'have'} not been timed yet.")

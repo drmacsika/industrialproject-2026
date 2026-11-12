@@ -329,5 +329,33 @@ class MethodsAgree(EstimateProject):
         self.assertEqual(R.methods_disagree(by, 0.1), ["a"])
 
 
+
+class Figure(EstimateProject):
+    def test_the_picture_is_written_with_short_labels(self):
+        long_name = "a sample with a very long name that would run outside the plot"
+        self.add_group("tumour", "high", "g", [1, 2, 3], 60, seed=1)
+        self.unknown(long_name, events=150, seed=9)
+        self.write_manifest()
+        self.run_cmd()
+        m = manifest.read_manifest(self.manifest, self.cache)
+        from suctionpeaks.checks import load_peaks
+        peaks, _ = load_peaks(m, self.out, 85)
+        cal = E.read_calibration(os.path.join(self.out, "calibration", "tumour_high"))
+        done, _ = E.estimate_samples(m, [long_name], peaks, {"tumour/high": cal}, ["tumour/high"])
+        path = os.path.join(self.root, "figure.png")
+        labels = E.make_estimate_figure(done, path)
+        self.assertTrue(os.path.getsize(path) > 1000)
+        self.assertEqual(len(labels), 1)
+        self.assertLessEqual(len(labels[0]), E.LABEL_MAX)
+        self.assertEqual(labels[0], long_name[:E.LABEL_MAX - 3] + "...")
+        self.assertIn(long_name, done[0]["block"])                       # the full name stays in the text
+        self.assertTrue(os.path.exists(os.path.join(self.out, "estimates", "estimate.png")))   # the run drew it too
+
+    def test_short_label(self):
+        self.assertEqual(E.short_label("short"), "short")
+        self.assertEqual(E.short_label("x" * E.LABEL_MAX), "x" * E.LABEL_MAX)
+        self.assertEqual(len(E.short_label("x" * 100)), E.LABEL_MAX)
+
+
 if __name__ == "__main__":
     unittest.main()
