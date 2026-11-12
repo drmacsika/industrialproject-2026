@@ -156,7 +156,7 @@ def make_samples_figure(res: pd.DataFrame, material: str, unit: str, gap_ms: flo
         ax.set_aspect("equal")
         ax.grid(alpha=0.3)
         ax.set_xticks(sorted(res["volume"].unique()))
-        ax.set_xlabel(f"true {material} amount, {unit or 'units'}")
+        ax.set_xlabel(f"true amount, {unit or 'units'}")                 # the group name is in the title
     axs[0][0].set_ylabel("estimated amount")
     axs[0][-1].legend(loc="lower right", fontsize=9, title="large = mean of the sample's recordings,\nsmall = each recording",
                       title_fontsize=8)

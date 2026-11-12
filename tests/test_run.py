@@ -437,6 +437,85 @@ class Calibration(Project):
             self.assertIn(f'against "{self.out}" at threshold 85', f.read())
 
 
+class CountAgainstAmount(Project):
+    """The second figure of a group report: peak clusters per pass against the true amount, and its sentence."""
+
+    def expected_sentence(self, folder, unit):
+        k = self.calibration(folder)["calibration"]["n_clu"]["k_per_unit"]
+        by = pd.read_csv(os.path.join(self.out, "calibration", folder, "by_sample.csv"), dtype={"sample": str})
+        miss = {s: abs(c - k * t) / (k * t) * 100 for s, c, t in zip(by["sample"], by["clusters"], by["true"])}
+        largest = max(miss.values())
+        names = " and ".join(s for s, x in miss.items() if abs(x - largest) < 1e-6)
+        return (f"Peak clusters per pass against amount: the line is clusters = K x amount (K = {k:.0f} per {unit}). "
+                f"The sample means lie within {largest:.0f} percent of the line (largest miss: {names}). "
+                "The line was fitted on these same samples.")
+
+    def test_figure_file_and_sentence_in_the_report(self):
+        self.add_group("tumour", "high", "g", [1, 1, 2, 3], 60,
+                       recordings_per_sample=2, seed=4)
+        self.add_group("phantom", "high", "ml", [1, 2, 4], 110, passes=2, seed=5)
+        self.write_manifest()
+        code, out, _ = self.run_cmd()
+        self.assertEqual(code, 0, out)
+        for folder, unit in (("tumour_high", "g"), ("phantom_high", "ml")):
+            self.assertTrue(os.path.exists(os.path.join(self.out, "calibration", folder, R.COUNT_FIGURE)), folder)
+            html = self.report(folder)
+            self.assertIn(self.expected_sentence(folder, unit), html)
+            self.assertEqual(html.count("data:image/png;base64,"), 2)           # both figures are inside the page
+            self.assertIn("<h2>Peak clusters against amount</h2>", html)
+            for word in ("linear", "proves"):
+                self.assertNotIn(word, html.lower())
+
+    def test_sentence_names_every_sample_that_ties_for_the_largest_miss(self):
+        by = pd.DataFrame(dict(sample=["a", "b", "c"], true=[1.0, 2.0, 3.0], clusters=[110.0, 180.0, 303.0]))
+        self.assertEqual(R.count_sentence(by, 100.0, "ml"),
+                         "Peak clusters per pass against amount: the line is clusters = K x amount (K = 100 per ml). "
+                         "The sample means lie within 10 percent of the line (largest miss: a and b). The line was "
+                         "fitted on these same samples.")
+
+    def test_figure_axes(self):
+        import matplotlib.figure
+        seen = {}
+
+        def keep(fig, *a, **k):
+            ax = fig.axes[0]
+            seen.update(x=ax.get_xlabel(), y=ax.get_ylabel(), title=ax.get_title(), n=len(ax.collections),
+                        line=ax.lines[0].get_xydata().tolist())
+
+        res = pd.DataFrame(dict(file=["a", "a", "b"], sample=["a", "a", "b"], volume=[1.0, 1.0, 2.0],
+                                n_clu=[90.0, 110.0, 205.0]))
+        by = pd.DataFrame(dict(sample=["a", "b"], true=[1.0, 2.0], clusters=[100.0, 205.0]))
+        with mock.patch.object(matplotlib.figure.Figure, "savefig", keep):
+            R.make_count_figure(res, by, 101.0, "gel/low", "g", os.path.join(self.root, "x.png"))
+        self.assertEqual(seen["x"], "true amount, g")
+        self.assertEqual(seen["y"], "peak clusters per pass")
+        self.assertIn("gel/low", seen["title"])
+        self.assertEqual(seen["n"], 2)                                          # small points and large points
+        self.assertEqual(seen["line"][0], [0.0, 0.0])                           # through zero ...
+        self.assertAlmostEqual(seen["line"][1][1] / seen["line"][1][0], 101.0)  # ... with the calibration slope
+
+
+class SourceLine(Project):
+    def test_unconfirmed_source_is_in_the_warning_box_only(self):
+        self.add_group("tumour", "high", "g", [1, 2, 3], 60, seed=1, source="file name (unconfirmed)")
+        self.write_manifest()
+        self.run_cmd()
+        html = self.report("tumour_high")
+        self.assertEqual(html.count("Source of the facts"), 1)
+        box = html.split("class='warn'>", 1)[1].split("</p>", 1)[0]
+        self.assertEqual(box, R.UNCONFIRMED_WARNING + " Source of the facts: file name (unconfirmed).")
+        limits = html.split("<h2>Limits</h2>", 1)[1]
+        self.assertNotIn("Source of the facts", limits)
+
+    def test_confirmed_source_stays_in_limits(self):
+        self.add_group("tumour", "high", "g", [1, 2, 3], 60, seed=1, source="weighed on the lab scale")
+        self.write_manifest()
+        self.run_cmd()
+        html = self.report("tumour_high")
+        self.assertEqual(html.count("Source of the facts"), 1)
+        self.assertIn("<li>Source of the facts: weighed on the lab scale.</li>", html.split("<h2>Limits</h2>", 1)[1])
+
+
 class Helpers(unittest.TestCase):
     def test_group_folder_name(self):
         self.assertEqual(R.group_folder_name("tumour", "high"), "tumour_high")

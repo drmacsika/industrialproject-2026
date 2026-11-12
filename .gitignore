@@ -4,8 +4,6 @@ __pycache__/
 *.i16
 CLAUDE.md
 .claude/
-CLAUDE.md
-.claude/
 .venv/
 data/
 tumour_data/
@@ -18,3 +16,4 @@ patch_backup/
 example_output/
 *.npy
 .DS_Store
+archive/

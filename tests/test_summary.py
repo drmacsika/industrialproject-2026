@@ -74,6 +74,51 @@ class Page(unittest.TestCase):
             self.assertIn("x &amp; y", text)
 
 
+class LongNames(unittest.TestCase):
+    NAME = "1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction)"
+
+    def test_long_name_is_cut_with_the_full_name_in_the_title(self):
+        text = M._table(["Sample", "x"], [[self.NAME, "1.00"]])
+        self.assertIn(f'<td title="{self.NAME}">{self.NAME[:32]}...</td><td>1.00</td>', text)
+
+    def test_short_name_and_exactly_32_characters_are_unchanged(self):
+        name = "x" * 32
+        self.assertIn(f"<td>{name}</td>", M._table(["Sample"], [[name]]))
+        self.assertNotIn("title=", M._table(["Sample"], [[name]]))
+
+    def test_disagree_marker_is_kept_after_the_cut(self):
+        text = M._table(["Sample"], [[self.NAME + " *"]])
+        self.assertIn(f'<td title="{self.NAME}">{self.NAME[:32]}... *</td>', text)
+
+    def test_title_is_escaped(self):
+        name = 'a "quoted" name & more, longer than the limit'
+        text = M._table(["Sample"], [[name]])
+        self.assertIn('title="a &quot;quoted&quot; name &amp; more, longer than the limit"', text)
+
+
+class ExtraFigures(unittest.TestCase):
+    def test_second_figure_is_embedded_with_its_note(self):
+        with tempfile.TemporaryDirectory() as d:
+            import matplotlib
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+            png = os.path.join(d, "f.png")
+            plt.figure(figsize=(2, 2))
+            plt.plot([0, 1], [0, 1])
+            plt.savefig(png)
+            plt.close("all")
+            one, two = os.path.join(d, "one.html"), os.path.join(d, "two.html")
+            args = (["s"], "T", ["a"], [["1"]], png, ["limit"])
+            M.write_report(one, "Title", "sub", "One.", *args)
+            M.write_report(two, "Title", "sub", "One.", *args, extra_figures=[("Second", png, "Note under it.")])
+            a, b = open(one, encoding="utf-8").read(), open(two, encoding="utf-8").read()
+            self.assertEqual(a.count("data:image/png;base64,"), 1)
+            self.assertEqual(b.count("data:image/png;base64,"), 2)
+            self.assertIn("<h2>Second</h2>", b)
+            self.assertIn("Note under it.", b)
+            self.assertLess(b.index("<h2>Second</h2>"), b.index("<h2>Limits</h2>"))
+
+
 class PhantomOutputs(unittest.TestCase):
     def test_volume_command_writes_report_and_plain_result(self):
         rng = np.random.default_rng(8)

@@ -5,6 +5,7 @@ import os
 import re
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -138,6 +139,28 @@ class LevelTest(unittest.TestCase):
                       info[0].text)
 
 
+class LevelEstimateRowsTest(unittest.TestCase):
+    def test_estimate_rows_are_not_in_the_median_and_are_compared_against_it(self):
+        m = table(row("p1", amount=1), row("p2", amount=2), row("p3", amount=3), row("e1"), row("e2"))
+        pk = {"p1": peaks(1, 10, height=240), "p2": peaks(1, 10, height=252), "p3": peaks(1, 10, height=260),
+              "e1": peaks(1, 10, height=500), "e2": peaks(1, 10, height=340)}
+        # with the rows to estimate in it, the median would be 260; without them it is 252
+        lines = C.check_level(m, pk)
+        warn = status(lines, "WARN")
+        self.assertEqual([x.ids for x in warn], [("e1",)])
+        self.assertEqual(warn[0].text, "e1: median peak height 500 against the phantom/high group median 252 "
+                                       "(+98 percent; limit 40 percent). Others in the group: p1 240, p2 252, p3 260")
+        ok = [x.text for x in status(lines, "OK")]
+        self.assertIn("phantom/high: 3 recordings within 40 percent of the group median peak height 252 (240 to 260)", ok)
+        self.assertTrue(any("1 recording(s) to estimate within 40 percent" in x and "e2 340" in x for x in ok), ok)
+
+    def test_a_group_with_only_rows_to_estimate_is_not_compared(self):
+        m = table(row("e1", material="tumour", unit="g"))
+        lines = C.check_level(m, {"e1": peaks(1, 10, height=150)})
+        self.assertEqual([x.status for x in lines], ["INFO"])
+        self.assertIn("tumour/high: no recording with a known amount", lines[0].text)
+
+
 class FitTest(unittest.TestCase):
     @staticmethod
     def group(counts, amounts, material="phantom"):
@@ -164,6 +187,17 @@ class FitTest(unittest.TestCase):
         lines = C.check_fit(m, pk)
         self.assertEqual([x.status for x in lines], ["INFO"])
         self.assertIn("skipped, only 3 sample(s)", lines[0].text)
+
+
+class FitTieTest(unittest.TestCase):
+    def test_two_samples_tied_for_the_largest_miss_are_both_named(self):
+        m, pk = FitTest.group([20, 40, 60, 80], [1, 2, 3, 4])
+        by_sample = pd.DataFrame(dict(sample=["s0", "s1", "s2", "s3"], true=[1.0, 2.0, 3.0, 4.0],
+                                      loo_n_clu=[1.0, 2.0, 3.3, 3.7]))
+        with mock.patch.object(C, "evaluate_material", lambda df: (None, None, None, by_sample)):
+            lines = C.check_fit(m, pk)
+        self.assertEqual([x.status for x in lines], ["OK"])
+        self.assertIn("largest leave-one-sample-out miss 0.30 ml (s2 and s3)", lines[0].text)
 
 
 class SourcesTest(unittest.TestCase):

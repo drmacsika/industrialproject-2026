@@ -60,23 +60,51 @@ img{max-width:100%;height:auto}ol,ul{padding-left:22px}.small{color:#5a6675;font
 """
 
 
+NAME_LIMIT = 32                 # a longer name in a table is cut to this many characters, with the full name on hover
+MARK = " *"                     # the "methods disagree" marker after a sample name; kept when the name is cut
+
+
+def short_name(text) -> tuple[str, str]:
+    """(text shown, full text for the title attribute, or '' when nothing was cut). A name longer than NAME_LIMIT
+    characters is shown as its first NAME_LIMIT characters and '...'. A trailing MARK stays after the '...'."""
+    s, mark = str(text), ""
+    if s.endswith(MARK):
+        s, mark = s[: -len(MARK)], MARK
+    if len(s) <= NAME_LIMIT:
+        return s + mark, ""
+    return s[:NAME_LIMIT] + "..." + mark, s
+
+
+def cell(text, inner_html: str | None = None) -> str:
+    """One table cell. Long text is cut (see short_name) and the full text goes in the title attribute.
+    inner_html: ready-made HTML to show instead of the text (the title still comes from the text)."""
+    shown, full = short_name(text)
+    title = f' title="{html.escape(full, quote=True)}"' if full else ""
+    return f"<td{title}>{inner_html if inner_html is not None else html.escape(shown)}</td>"
+
+
 def _table(headers, rows) -> str:
     head = "".join(f"<th>{html.escape(str(h))}</th>" for h in headers)
-    body = "".join("<tr>" + "".join(f"<td>{html.escape(str(c))}</td>" for c in r) + "</tr>" for r in rows)
+    body = "".join("<tr>" + "".join(cell(c) for c in r) + "</tr>" for r in rows)
     return f"<table><tr>{head}</tr>{body}</table>"
+
+
+def _embedded_png(path: str, alt: str) -> str:
+    if not (path and os.path.exists(path)):
+        return ""
+    with open(path, "rb") as f:
+        return (f'<img alt="{html.escape(alt, quote=True)}" src="data:image/png;base64,'
+                + base64.b64encode(f.read()).decode("ascii") + '">')
 
 
 def write_report(path: str, title: str, subtitle: str, one_sentence: str, steps, table_title: str, headers, rows,
                  figure_png: str, limits, warning: str = "", footer: str = "", caption: str = "", table_note: str = "",
                  figure_title: str = "Estimated against true",
-                 figure_note: str = "The dotted line is a perfect estimate. ") -> None:
+                 figure_note: str = "The dotted line is a perfect estimate. ", extra_figures=()) -> None:
     """Write a self-contained HTML page (the figure is embedded, so the single file can be sent or printed).
-    table_note is a short paragraph under the table (none by default)."""
-    img = ""
-    if figure_png and os.path.exists(figure_png):
-        with open(figure_png, "rb") as f:
-            img = ('<img alt="estimated against true amount" src="data:image/png;base64,'
-                   + base64.b64encode(f.read()).decode("ascii") + '">')
+    table_note is a short paragraph under the table (none by default). extra_figures: [(title, png path, note)],
+    each shown after the first figure in the same way (none by default)."""
+    img = _embedded_png(figure_png, "estimated against true amount")
     parts = [f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>{html.escape(title)}</title>"
              f"<style>{CSS}</style></head><body>",
              f"<h1>{html.escape(title)}</h1><p class='sub'>{html.escape(subtitle)}</p>",
@@ -89,6 +117,9 @@ def write_report(path: str, title: str, subtitle: str, one_sentence: str, steps,
         parts.append(f"<p class='small'>{html.escape(table_note)}</p>")
     parts.append(f"<h2>{html.escape(figure_title)}</h2>" + img + "<p class='small'>" + html.escape(figure_note)
                  + html.escape(caption) + "</p>")
+    for title_x, png_x, note_x in extra_figures:
+        parts.append(f"<h2>{html.escape(title_x)}</h2>" + _embedded_png(png_x, title_x) + "<p class='small'>"
+                     + html.escape(note_x) + "</p>")
     parts.append("<h2>Limits</h2><ul>" + "".join(f"<li>{html.escape(s)}</li>" for s in limits) + "</ul>")
     if footer:
         parts.append(f"<p class='small'>{html.escape(footer)}</p>")

@@ -20,7 +20,10 @@ come from) is taken from manifest.csv. No file name is read for facts.
      the RESULT blocks and a report go to <out>/estimates/. A sample without a calibrated group gets a plain reason.
   6. With --pictures: equal-scale pictures (suctionpeaks.strips) of every analysed or up-to-date recording that is
      not a reference, in <out>/<id>/strips/. This runs the detection again, so it takes extra time.
-  7. A plain summary ends the run.
+  7. <out>/index.html links every report, the check report and each recording's pictures (index_page.py). It is
+     written on every run, also with --only, from what exists; the links are relative, so the folder can be moved.
+     Each group folder also gets count_vs_amount.png: peak clusters per pass against the true amount, with the line.
+  8. A plain summary ends the run.
 
 Exit code: 0 when everything worked, 1 when a recording failed or a check says FAIL, 2 for a manifest problem.
 Estimates and pictures never change the exit code.
@@ -29,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -46,7 +50,9 @@ from .volume import DEFAULT_GAP_MS, pass_features, read_valid, split_passes
 PHANTOM = "phantom"             # the material whose line is shown next to the other materials of the same concentration
 UNCONFIRMED_WARNING = ("The amounts and the concentration of this group are not confirmed. "
                        "They come from file names only.")
-CALIBRATION_FILES = ("report.html", "estimate.png", "estimates.csv", "by_sample.csv", "summary.csv", "calibration.json")
+CALIBRATION_FILES = ("report.html", "estimate.png", "count_vs_amount.png", "estimates.csv", "by_sample.csv", "summary.csv",
+                     "calibration.json")
+COUNT_FIGURE = "count_vs_amount.png"
 AGREE_FACTOR = 3.0              # methods-agree note: a cross-check differs from the clusters estimate by more than
 AGREE_MIN_FRACTION = 0.15       # 3 x the typical error and by more than 15 percent of the amount
 
@@ -253,10 +259,67 @@ def disagree_sentence(samples: list, typical_error: float, unit: str) -> str:
             f"({fmt(typical_error, unit)}) and by more than {AGREE_MIN_FRACTION * 100:.0f} percent of the amount.")
 
 
+# ------------------------------------------------------------------ count against amount
+def count_misses(by_sample: pd.DataFrame, k: float) -> dict:
+    """{sample: percent by which its mean clusters per pass lies above (+) or below (-) the line clusters = k x amount}.
+    Samples whose point on the line is not above 0 are left out."""
+    out = {}
+    for _, r in by_sample.iterrows():
+        on_line = k * float(r["true"])
+        if on_line > 0:
+            out[str(r["sample"])] = (float(r["clusters"]) - on_line) / on_line * 100
+    return out
+
+
+def count_sentence(by_sample: pd.DataFrame, k: float, unit: str) -> str:
+    """The sentence under the count-against-amount figure. Only states numbers."""
+    text = (f"Peak clusters per pass against amount: the line is clusters = K x amount (K = {k:.0f} per "
+            f"{unit or 'unit'}).")
+    miss = count_misses(by_sample, k)
+    if miss:
+        largest = max(abs(x) for x in miss.values())
+        names = [s for s, x in miss.items() if math.isclose(abs(x), largest, rel_tol=0.0, abs_tol=1e-9)]
+        text += (f" The sample means lie within {largest:.0f} percent of the line (largest miss: "
+                 f"{' and '.join(names)}). The line was fitted on these same samples.")
+    return text
+
+
+def make_count_figure(res: pd.DataFrame, by_sample: pd.DataFrame, k: float, name: str, unit: str, path: str) -> None:
+    """x = true amount, y = peak clusters per pass: small points for each pass (or recording), large points for the
+    mean of each sample, and the line through zero clusters = k x amount (k from the calibration)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    one_pass = len(res) == res["file"].nunique()
+    top_x = float(res["volume"].max()) * 1.15
+    top_y = max(k * top_x, float(res["n_clu"].max()) * 1.08)
+    fig, ax = plt.subplots(figsize=(6.4, 5.0))
+    ax.plot([0, top_x], [0, k * top_x], "k:", lw=1.6, zorder=1, label=f"line through zero, {k:.0f} clusters per "
+            f"{unit or 'unit'}")
+    ax.scatter(res["volume"], res["n_clu"], s=22, color="#2F6F5E", alpha=0.35, zorder=2,
+               label="each recording" if one_pass else "each pass")
+    ax.scatter(by_sample["true"], by_sample["clusters"], s=85, color="#2F6F5E", edgecolor="white", linewidth=0.7,
+               zorder=3, label="mean of the sample")
+    ax.set_xlim(0, top_x)
+    ax.set_ylim(0, top_y)
+    ax.set_xticks(sorted(res["volume"].unique()))
+    ax.grid(alpha=0.3)
+    ax.set_xlabel(f"true amount, {unit or 'units'}")
+    ax.set_ylabel("peak clusters per pass")
+    ax.set_title(f"{name}: peak clusters per pass against amount", fontsize=11)
+    ax.legend(loc="upper left", fontsize=9)
+    fig.tight_layout()
+    fig.savefig(path, dpi=130, bbox_inches="tight", pad_inches=0.2)
+    plt.close(fig)
+
+
 def write_group_report(path: str, name: str, material: str, unit: str, g: pd.DataFrame, res: pd.DataFrame,
                        by_sample: pd.DataFrame, calib: dict, accuracy: dict, gap_ms: float, threshold: float,
-                       figure: str, sources: list, notes: list, phantom_name: str | None, manifest_path: str) -> None:
-    """One-page HTML report for a group. Generic: every group-specific fact comes from the manifest."""
+                       figure: str, sources: list, notes: list, phantom_name: str | None, manifest_path: str,
+                       count_figure: str = "") -> None:
+    """One-page HTML report for a group. Generic: every group-specific fact comes from the manifest.
+    count_figure: the count-against-amount picture, shown second with its sentence."""
     n_s, n_a = res["sample"].nunique(), res["volume"].nunique()
     amounts = ", ".join(f"{x:g}" for x in sorted(res["volume"].unique()))
     e = accuracy["n_clu"]
@@ -295,14 +358,16 @@ def write_group_report(path: str, name: str, material: str, unit: str, g: pd.Dat
             for _, r in by_sample.iterrows()]
     table_note = disagree_sentence(disagree, e["loo_sample_rmse_per_sample"], unit) if disagree else ""
     warnings = []
-    if not facts_confirmed(sources):
-        warnings.append(UNCONFIRMED_WARNING)
+    source_line = f"Source of the facts: {'; '.join(sources)}."
+    confirmed = facts_confirmed(sources)
+    if not confirmed:
+        warnings.append(f"{UNCONFIRMED_WARNING} {source_line}")    # shown here, so not again under Limits
     if phantom_name and "phantom_n_clu" in by_sample.columns:
         pct = (1 - float((by_sample["phantom_n_clu"] / by_sample["true"]).mean())) * 100
         warnings.append(f"The calibration made on the {phantom_name} recordings read these {name} samples about "
                         f"{abs(pct):.0f}% {'low' if pct > 0 else 'high'}. A calibration is only valid for the material "
                         "it was made on.")
-    limits = [f"Source of the facts: {'; '.join(sources)}.",
+    limits = ([source_line] if confirmed else []) + [
               f"Valid only for the same kind of {material} recorded with the same settings.",
               f"Calibrated range: {res['volume'].min():g} to {res['volume'].max():g} {unit}. Estimates outside it are "
               "extrapolation.",
@@ -315,7 +380,9 @@ def write_group_report(path: str, name: str, material: str, unit: str, g: pd.Dat
                  f"Settings: threshold {threshold:g}, merge gap {gap_ms:g} ms. Manifest: {manifest_path}. "
                  f"Recordings: {', '.join(res['file'].unique())}.",
                  "Large markers: the mean for one sample; small markers: each recording or pass. Every point was "
-                 "estimated without its own sample in the calibration.", table_note=table_note)
+                 "estimated without its own sample in the calibration.", table_note=table_note,
+                 extra_figures=[("Peak clusters against amount", count_figure,
+                                 count_sentence(by_sample, k, unit))])
 
 
 def calibration_groups(m: pd.DataFrame) -> list:
@@ -387,10 +454,17 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
                            accuracy=accuracy, calibration=calib), f, indent=2)
         figure = os.path.join(folder, "estimate.png")
         make_samples_figure(res, name, unit, gap_ms, [float(threshold)], figure)
+        count_figure = os.path.join(folder, COUNT_FIGURE)
+        try:
+            make_count_figure(res, by_sample, calib["n_clu"]["k_per_unit"], name, unit, count_figure)
+        except Exception as e:                  # a picture must never stop the calibration
+            print(f"Note: could not draw {COUNT_FIGURE}:", e)
+            count_figure = ""
         report = os.path.join(folder, "report.html")
         try:
             write_group_report(report, name, material, unit, g, res, by_sample, calib, accuracy, gap_ms, threshold,
-                               figure, sources, group_notes(g, manifest_name), phantom_name, manifest_path)
+                               figure, sources, group_notes(g, manifest_name), phantom_name, manifest_path,
+                               count_figure)
         except Exception as e:                  # the report must never stop the calibration
             print("Note: could not write report.html:", e)
             report = None
@@ -448,6 +522,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cache-dir", default="cache", help="folder of the converted recordings (default cache)")
     a = ap.parse_args(argv)
     t_start = time.perf_counter()
+    started = time.strftime("%Y-%m-%d %H:%M")
 
     # 1. the manifest
     try:
@@ -516,8 +591,14 @@ def main(argv=None) -> int:
         E.print_results(est_done, est_missing)
         est_report = E.write_outputs(a.out, est_done, est_missing)
 
-    # 7. summary
+    # 7. index page and summary
     n = {s: sum(1 for x in lines if x.status == s) for s in ("OK", "WARN", "FAIL")}
+    index = None
+    try:
+        from .index_page import write_index
+        index = write_index(a.out, a.manifest, a.threshold, m, rows, n, done, skipped, est_done, est_missing, started)
+    except Exception as e:                      # the index must never stop the run or change its exit code
+        print("Note: could not write index.html:", e)
     parts = [f"{count['analysed']} analysed", f"{count['up to date']} up to date",
              f"{count['reference']} reference not analysed"]
     if count["not selected"]:
@@ -549,6 +630,8 @@ def main(argv=None) -> int:
             print(f"    {sample}: {reason}")
     if pictures is not None:
         print(f"  Pictures: {pictures[0]} pictures of {pictures[1]} recordings in {pictures[2]:.1f} s")
+    if index:
+        print(f"  Index of all results: \"{index}\"")
     reports = [d["report"] for d in done if d["report"]] + ([est_report] if est_report else [])
     if reports:
         print("  Open the reports:")

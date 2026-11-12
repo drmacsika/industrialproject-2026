@@ -19,7 +19,10 @@ What it does
        (a) it gives the same valid peaks and clusters for every phantom and tumour recording, and the same phantom/high
            and tumour/high slopes and errors as above (the reference recording is analysed with --only);
        (b) a second run finds every recording up to date and takes under 15 seconds;
-       (c) a copy of the manifest with an inconsistent amount within one sample stops run with the plain message.
+       (c) a copy of the manifest with an inconsistent amount within one sample stops run with the plain message;
+       (d) index.html exists in the temporary --out, names every recording that is not a reference, and every link in
+           it points to a file or folder that exists;
+       (e) count_vs_amount.png exists in every calibration group folder.
   6. Estimates and manifest add, into the temporary folder:
        (a) hold-out: a copy of the manifest where high_2gr and high_2gr_resuc have no amount (sample "unknown2") and
            one extra row with material tumour and concentration middle. run calibrates tumour/high on the other 8
@@ -333,6 +336,7 @@ def run_command_checks(checks: Checks, tmp: str) -> None:
     checks.add(code == 0 and m is not None and (m.group(1), m.group(2), m.group(3)) == ("0", str(n_expected), "0"),
                "run again: every recording up to date", f"0 analysed, {n_expected} up to date, 0 failed", found)
     checks.add(secs < SECOND_RUN_MAX_S, "run again: time", f"under {SECOND_RUN_MAX_S:g} s", f"{secs:.1f} s")
+    index_checks(checks, out)
 
     bad_id, bad_amount, bad_sample = BAD_SAMPLE
     bad_manifest = os.path.join(tmp, "manifest_inconsistent.csv")
@@ -355,6 +359,38 @@ def run_command_checks(checks: Checks, tmp: str) -> None:
                next((line.strip() for line in text.splitlines() if "different amounts" in line), last_lines(text, 1))[:100])
     checks.add(not os.path.exists(bad_out), "run, inconsistent manifest: nothing written", "no out folder",
                "no out folder" if not os.path.exists(bad_out) else "out folder created")
+
+
+def index_checks(checks: Checks, out: str) -> None:
+    """5 (d) and (e): the results index page and the count-against-amount figures of the run into `out`."""
+    import html
+    import re
+    from urllib.parse import unquote
+
+    index = os.path.join(out, "index.html")
+    try:
+        with open(index, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        text = None
+    checks.add(text is not None, "run: index.html exists", "exists", "exists" if text is not None else "missing")
+    with open(os.path.join(ROOT, MANIFEST), newline="", encoding="utf-8-sig") as f:
+        ids = [r["id"] for r in csv.DictReader(f) if r["material"].strip().lower() != "reference"]
+    missing = [i for i in ids if text is None or html.escape(i) not in text]
+    checks.add(not missing, "run: index.html names every non-reference id", f"{len(ids)} ids",
+               "all there" if not missing else "missing: " + ", ".join(missing)[:80])
+    links = re.findall(r'(?:href|src)="([^"]*)"', text or "")
+    broken = [x for x in links if x.startswith("/") or "://" in x
+              or not os.path.exists(os.path.join(out, *unquote(html.unescape(x)).rstrip("/").split("/")))]
+    checks.add(bool(links) and not broken, "run: index.html links point to existing files", "all relative, all exist",
+               f"{len(links)} links, all exist" if links and not broken else f"{len(links)} links, broken: "
+               + ", ".join(broken)[:60])
+    cal = os.path.join(out, "calibration")
+    groups = sorted(os.listdir(cal)) if os.path.isdir(cal) else []
+    no_fig = [g for g in groups if not os.path.isfile(os.path.join(cal, g, "count_vs_amount.png"))]
+    checks.add(bool(groups) and not no_fig, "run: count_vs_amount.png in every group folder",
+               "in every group", f"{len(groups)} groups, all have it" if groups and not no_fig
+               else "missing in: " + (", ".join(no_fig) or "no groups"))
 
 
 def read_csv_rows(path: str) -> list:

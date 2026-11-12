@@ -13,7 +13,8 @@ The exit code is 0 when there is no FAIL.
   c replicates  recordings with the same material, concentration and amount: clusters per declared pass per unit of
                 amount within 30 percent of the group's median
   d level       median peak height of each recording against its group's median (within 40 percent), and a
-                comparison between groups with the same concentration
+                comparison between groups with the same concentration; rows to estimate are not part of the median,
+                they are compared against the median of the rows with a known amount
   e fit         a sample whose leave-one-sample-out error is more than 2.5 x the error of the other samples and more
                 than 10 percent of its amount
   f sources     rows used to calibrate or estimate whose facts are not confirmed
@@ -183,29 +184,49 @@ def check_replicates(m: pd.DataFrame, peaks: dict, gap_ms: float = DEFAULT_GAP_M
 
 
 # ------------------------------------------------------------------ d. level
+def _level_warning(rid: str, level: float, name: str, gm: float, others: str) -> Line:
+    return Line("WARN", "d level", f"{rid}: median peak height {level:.0f} against the {name} group median "
+                f"{gm:.0f} ({(level / gm - 1) * 100:+.0f} percent; limit {LEVEL_TOLERANCE * 100:.0f} "
+                f"percent). Others in the group: {others}", (rid,))
+
+
 def check_level(m: pd.DataFrame, peaks: dict) -> list:
     out = []
     have = m[m["id"].isin([i for i, v in peaks.items() if len(v)])]
     group_median = {}
     for (material, conc), g in have.groupby(["material", "concentration"], sort=False):
         name = group_name(material, conc)
-        meds = {r: float(peaks[r]["height2"].median()) for r in g["id"]}
+        # rows to estimate are not part of the group median; they are compared against it (below)
+        meds = {r: float(peaks[r]["height2"].median()) for r in g.loc[g["role"] != "estimate", "id"]}
+        to_estimate = {r: float(peaks[r]["height2"].median()) for r in g.loc[g["role"] == "estimate", "id"]}
+        if not meds:
+            out.append(Line("INFO", "d level", f"{name}: no recording with a known amount, so the recordings to "
+                            f"estimate are not compared ({', '.join(to_estimate)})"))
+            continue
         gm = float(np.median(list(meds.values())))
         group_median[(material, conc)] = (gm, len(meds))
         if len(meds) < 2:
             out.append(Line("INFO", "d level", f"{name}: one recording only ({next(iter(meds))}, median peak height "
                             f"{gm:.0f}); not compared"))
-            continue
-        bad = [i for i, x in meds.items() if gm > 0 and abs(x / gm - 1) > LEVEL_TOLERANCE]
-        for i in bad:
-            others = ", ".join(f"{j} {x:.0f}" for j, x in meds.items() if j != i)
-            out.append(Line("WARN", "d level", f"{i}: median peak height {meds[i]:.0f} against the {name} group median "
-                            f"{gm:.0f} ({(meds[i] / gm - 1) * 100:+.0f} percent; limit {LEVEL_TOLERANCE * 100:.0f} "
-                            f"percent). Others in the group: {others}", (i,)))
-        if not bad:
-            lo, hi = min(meds.values()), max(meds.values())
-            out.append(Line("OK", "d level", f"{name}: {len(meds)} recordings within {LEVEL_TOLERANCE * 100:.0f} "
-                            f"percent of the group median peak height {gm:.0f} ({lo:.0f} to {hi:.0f})"))
+        else:
+            bad = [i for i, x in meds.items() if gm > 0 and abs(x / gm - 1) > LEVEL_TOLERANCE]
+            for i in bad:
+                others = ", ".join(f"{j} {x:.0f}" for j, x in meds.items() if j != i)
+                out.append(_level_warning(i, meds[i], name, gm, others))
+            if not bad:
+                lo, hi = min(meds.values()), max(meds.values())
+                out.append(Line("OK", "d level", f"{name}: {len(meds)} recordings within {LEVEL_TOLERANCE * 100:.0f} "
+                                f"percent of the group median peak height {gm:.0f} ({lo:.0f} to {hi:.0f})"))
+        if to_estimate:
+            others = ", ".join(f"{j} {x:.0f}" for j, x in meds.items())
+            bad = [i for i, x in to_estimate.items() if gm > 0 and abs(x / gm - 1) > LEVEL_TOLERANCE]
+            for i in bad:
+                out.append(_level_warning(i, to_estimate[i], name, gm, others))
+            good = [i for i in to_estimate if i not in bad]
+            if good:
+                out.append(Line("OK", "d level", f"{name}: {len(good)} recording(s) to estimate within "
+                                f"{LEVEL_TOLERANCE * 100:.0f} percent of the group median peak height {gm:.0f} of the "
+                                f"recordings with a known amount ({', '.join(f'{i} {to_estimate[i]:.0f}' for i in good)})"))
     by_conc = defaultdict(list)
     for (material, conc), (gm, n) in group_median.items():
         if conc and material.lower() != REFERENCE:
@@ -257,8 +278,10 @@ def check_fit(m: pd.DataFrame, peaks: dict, gap_ms: float = DEFAULT_GAP_MS) -> l
                                 f"{unit} when left out, true {true:g} {unit} (off by {err[k]:.2f} {unit}, "
                                 f"{ratio:.1f} x the other samples' error {rmse:.2f} {unit})", ids))
         if not warned:
+            tied = [str(s) for k, s in enumerate(by_sample["sample"])
+                    if math.isclose(err[k], worst[1], rel_tol=0.0, abs_tol=1e-9)]     # two samples can share the miss
             out.append(Line("OK", "e fit", f"{name}: {n_samples} samples; largest leave-one-sample-out miss "
-                            f"{worst[1]:.2f} {unit} ({worst[0]}), {worst[2]:.1f} x the other samples' error "
+                            f"{worst[1]:.2f} {unit} ({' and '.join(tied)}), {worst[2]:.1f} x the other samples' error "
                             f"(limit {FIT_FACTOR:g} x and {FIT_MIN_FRACTION * 100:.0f} percent of the amount)"))
     if not out:
         out.append(Line("INFO", "e fit", "no calibration group with peaks tables"))

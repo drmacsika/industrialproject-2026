@@ -28,10 +28,16 @@ All facts (amounts, concentrations, passes, samples) come from `manifest.csv`, n
 
 3. **Open the reports.** The run ends with a short summary and the paths of the reports:
 
+       results/index.html                                             start here: links to everything below
        results/calibration/<material>_<concentration>/report.html    one page per group, opens in any browser
        results/check_report.txt                                       the trust checks (OK, WARN, FAIL)
 
-   Each group folder also has `estimate.png`, `estimates.csv`, `by_sample.csv`, `summary.csv` and `calibration.json`.
+   `index.html` is written on every run (also with `--only`). It shows the summary in plain words, one sentence and a
+   link per group report, the estimates, and a table of the recordings with their valid peaks and clusters and links to
+   their pictures. The links are relative, so you can move or zip the whole `results` folder and they still work.
+   Each group folder also has `estimate.png`, `count_vs_amount.png` (peak clusters per pass against the true amount,
+   with the calibration line; also shown in the report), `estimates.csv`, `by_sample.csv`, `summary.csv` and
+   `calibration.json`.
    A group is calibrated when it has at least 2 samples and 2 different amounts. If its facts are not confirmed
    (the `source` is blank, `none` or "unconfirmed"), its report says so in a warning box. A sample marked with `*` in
    the report's table is one where the three ways of measuring disagree (information only).
@@ -69,6 +75,8 @@ recordings in `data/`. Put quotes around file names (they contain spaces and bra
     results/volume/                     volume estimate (all known-volume recordings together)
 
 `--out` changes the root folder (default `results`). The converted copies of the recordings are in `cache/`.
+Old output folders and one-off scripts from earlier versions are in `archive/`. `archive/ARCHIVE_INDEX.md` says what
+each one is and how to make it again; `sh "archive/RESTORE.sh"` puts them all back where they were.
 The cache is a fast binary copy of a recording, made the first time you open it.
 It is rebuilt when the recording's size, time or content changes; a different recording with the same name gets its own copy.
 

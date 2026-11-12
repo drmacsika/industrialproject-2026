@@ -143,5 +143,24 @@ class Command(Fixture):
         self.assertEqual(V.main(["--samples", p, "--results-dir", self.root, "--out", os.path.join(self.tmp.name, "o")]), 2)
 
 
+class FigureLabels(unittest.TestCase):
+    def test_x_label_is_the_amount_and_the_group_stays_in_the_title(self):
+        from unittest import mock
+        import matplotlib.figure
+        seen = {}
+
+        def keep(fig, *a, **k):
+            seen.update(x=[ax.get_xlabel() for ax in fig.axes], title=fig._suptitle.get_text())
+
+        res = pd.DataFrame(dict(file=["a", "b"], sample=["a", "b"], volume=[1.0, 2.0]))
+        for feat, _ in V.RUNGS:
+            res[feat] = [1.0, 2.0]
+            res["loo_" + feat] = [1.1, 1.9]
+        with mock.patch.object(matplotlib.figure.Figure, "savefig", keep):
+            S.make_samples_figure(res, "tumour/high", "g", 50.0, [85.0], "unused.png")
+        self.assertEqual(seen["x"], ["true amount, g"])
+        self.assertIn("tumour/high", seen["title"])
+
+
 if __name__ == "__main__":
     unittest.main()
