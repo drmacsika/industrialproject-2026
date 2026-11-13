@@ -4,7 +4,7 @@ This program reads recordings from a suction sensor, finds the peaks in them, an
 sucked up. It is set up with samples whose amount is known, with one line for each material and concentration. It then
 predicts the amount in a recording whose amount is not known.
 
-## The four main things
+## The four main features
 
 Each one can be done in the web page (start it with `python -m suctionpeaks serve`, then open
 http://127.0.0.1:8000) or with one command. The commands below use the made-up example. Make it first with
@@ -396,7 +396,7 @@ outside them.
 
 ### 8 Names for suction recordings
 **Improvement:** Names (high, middle, low) for the pieces in suction recordings.
-**Method:** Use more features, such as peak width and channel ratio, on suction recordings whose pieces are labelled.
+**Method:** Use more measurements of each peak, such as width and channel ratio, on suction recordings whose pieces are labelled.
 **Impact:** Classification would work in the same way as it does on the reference recording.
 **What it builds on:** Names already work for recordings that show three clear groups of peak heights (45 of 45).
 
