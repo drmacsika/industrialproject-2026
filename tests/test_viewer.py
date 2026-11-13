@@ -155,6 +155,21 @@ class Page(unittest.TestCase):
         self.assertIn('aria-expanded="false"', html)
         self.assertNotIn("Run everything", html)
 
+    def test_card_words_and_notes(self):
+        html = self.html()
+        self.assertIn("How much was sucked up, worked out from the peaks it finds.", html)
+        self.assertNotIn("worked out from the number of peaks", html)
+        self.assertIn("A delay of -25.00 or 25.00 ms means the delay is beyond what the program can measure; it stops "
+                      "at 25 ms.", html)
+        self.assertIn('class="hint setup-line"', html)
+        with open(os.path.join(STATIC, "app.js"), encoding="utf-8") as f:
+            js = f.read()
+        self.assertIn('"peak groups (one marker per group)"', js)
+        self.assertNotIn("one per cluster", js)
+        for hook in ('q("volume", ".main .setup-line"), d.setup_line', 'q("volume", ".more .loo-line"), d.loo_line',
+                     'q("size", ".main .setup-line"), d.setup_line'):
+            self.assertIn(hook, js)
+
     def test_picker_and_form_in_the_script(self):
         with open(os.path.join(STATIC, "app.js"), encoding="utf-8") as f:
             js = f.read()
@@ -227,9 +242,9 @@ class Page(unittest.TestCase):
                 texts[rel] = f.read()
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             readme = f.read()
-        start = readme.index("## The web viewer")
+        start = readme.index("## The web page")
         end = readme.find("\n## ", start + 5)
-        texts["README.md (the web viewer)"] = readme[start:end if end > 0 else None]
+        texts["README.md (the web page)"] = readme[start:end if end > 0 else None]
         for where, text in texts.items():
             for n in names:
                 self.assertIsNone(re.search(r"(?<![A-Za-z0-9_])" + re.escape(n) + r"(?![A-Za-z0-9_])", text),
@@ -647,6 +662,15 @@ class Refusals(Viewer):
             self.assertNotIn("id,path", r.text)
         self.assertEqual(tree(self.root, skip=("cache", "out")), before)
 
+    def test_manifest_problems_are_full_sentences(self):
+        self.row("ghost", "rec/ghost.csv", sample="ghost")
+        self.write_manifest()
+        r = self.client().get("/api/recordings")
+        self.assertEqual(r.status_code, 400)
+        self.assertRegex(r.json()["error"], r'row \d+ \(id ghost\): the file "rec/ghost\.csv" does not exist\. '
+                                            r'Correct the manifest and reload the page\.$')
+        self.assertNotIn("does not exist Correct", r.json()["error"])
+
     def test_removed_routes_are_gone(self):
         c = self.client()
         for method, url in (("get", "/api/calibration"), ("get", "/api/predict/samples"), ("post", "/api/predict")):
@@ -729,6 +753,18 @@ class Volume(Viewer):
         self.assertEqual(d["state"], "ready")
         self.assertEqual(d["known_line"], "")
         self.assertEqual(len(d["per_pass_values"]), 3)
+        self.assertEqual((d["setup_line"], d["loo_line"]), ("", ""))
+
+    def test_a_calibration_recording_says_so_and_shows_its_left_out_estimate(self):
+        from suctionpeaks.viewer_api import CALIBRATION_NOTE
+        self.assertEqual(CALIBRATION_NOTE, "This recording was used to set up the method, so the difference is "
+                                           "smaller than for a new recording.")
+        d = self.volume("phantom_high_1_0")
+        self.assertEqual(d["setup_line"], CALIBRATION_NOTE)
+        with open(os.path.join(self.out, "calibration", "phantom_high", "estimates.csv"), newline="") as f:
+            loo = np.mean([float(r["loo_n_clu"]) for r in csv.DictReader(f) if r["file"] == "phantom_high_1_0"])
+        self.assertEqual(d["loo_line"], "Estimated without this recording's sample in the method (leave one sample "
+                                        f"out): {E.fmt(loo, 'ml')}; difference: {loo - 2:+.2f} ml")
 
     def test_more_information(self):
         m = self.volume("phantom_high_1_0")["more"]
@@ -961,6 +997,9 @@ class Predict(Viewer):
         self.assertIsNotNone(r["loo"])
         self.assertEqual(r["loo_line"], f"Estimated without this sample in the method (leave one sample out): "
                                         f"{E.fmt(r['loo'], 'g')}; difference: {r['loo'] - 2:+.2f} g")
+        from suctionpeaks.viewer_api import CALIBRATION_NOTE
+        self.assertEqual(r["setup_line"], CALIBRATION_NOTE)
+        self.assertEqual(self.predict("new_1")["setup_line"], "")        # a sample to predict: no such line
 
     def test_no_calibration_gives_one_sentence(self):
         r = self.predict("sig")

@@ -40,6 +40,13 @@ What it does
            headline; the block is printed;
        (c) in the run of step 5, the tumour/high group report has the setup sentence and the phantom reports do not;
        (d) the check h lines of the run of step 5 are printed; the phantom groups have no WARN.
+  8. The example (tools/make_example.py), in the temporary folder: the recordings are made twice and are the same
+     byte for byte, they total under 15 MB, run on example/manifest.csv exits 0 with no FAIL, finds every made-up peak
+     as one cluster, calibrates phantom/high, and predicts sample_to_predict within 15 percent of the made-up truth
+     (2.5 ml), with no NOT RELIABLE.
+  9. Hand check (tools/score_labels.py): the four windows marked by hand in research/labels/, scored against the peaks
+     tables of step 1, give the numbers in HAND_CHECK (marks, detections, peak groups, groups holding a mark and marks
+     inside a group, at 50 ms).
 It prints one PASS or FAIL line per check and exits with 1 if any check fails (0 if all pass).
 Nothing is written to results/. The cache in cache/ is only read (as long as the recordings are unchanged); the very
 first run after the file-opener change adds a few fields to each meta.json there, and nothing else.
@@ -119,6 +126,21 @@ SETUP_RATIO = (0.30, 0.40)                          # the sample's channel heigh
 SETUP_RANGE_LOW, SETUP_RANGE_HIGH = (0.12, 0.16), (0.24, 0.28)   # the phantom/high range is about 0.14 to 0.26
 SETUP_WARNING = "WARNING: this sample's two sensor channels have a different height ratio"
 SETUP_SENTENCE = "These recordings also differ from the phantom recordings in the channel height ratio"
+# 8. the example
+EXAMPLE_MANIFEST = "example/manifest.csv"
+EXAMPLE_MAX_BYTES = 15_000_000
+EXAMPLE_TOLERANCE = 0.15                            # the prediction lies within 15 percent of the made-up truth
+# 9. hand check: (labels file, recording of step 1, window start in s,
+#    (marks, detections, peak groups, groups holding a mark at 50 ms, marks inside a group at 50 ms)); 10 s windows
+HAND_CHECK = [
+    ("research/labels/4. suction_HIGH_CONC_1ml_(and_2_times_resuction)_labels.csv",
+     "4. suction_HIGH_CONC_1ml_(and_2_times_resuction)", 200, (19, 19, 12, 12, 18)),
+    ("research/labels/4. suction_HIGH_CONC_1ml_(and_2_times_resuction)_labels.csv",
+     "4. suction_HIGH_CONC_1ml_(and_2_times_resuction)", 60, (21, 33, 18, 18, 21)),
+    ("research/labels/high_2gr_labels.csv", "high_2gr", 113, (26, 240, 14, 14, 18)),
+    ("research/labels/8. suction_MIDDLE_CONC_1ml_(and_no_resuction)_labels.csv",
+     "8. suction_MIDDLE_CONC_1ml_(and_no_resuction)", 45, (21, 123, 11, 10, 18)),
+]
 
 
 class Checks:
@@ -602,6 +624,83 @@ def setup_checks(checks: Checks, tmp: str) -> None:
                f"{len(h)} h lines, {len(phantom_warn)} phantom WARN")
 
 
+def load_tool(name: str):
+    """A module from tools/ (tools/ is not a package)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, "tools", name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def example_checks(checks: Checks, tmp: str) -> None:
+    """8. The made-up example in a temporary folder (its own cache and results)."""
+    import hashlib
+    import shutil
+
+    mk = load_tool("make_example")
+    folders = [os.path.join(tmp, "example"), os.path.join(tmp, "example_again")]
+    hashes = []
+    for folder in folders:
+        os.makedirs(folder)
+        shutil.copyfile(os.path.join(ROOT, EXAMPLE_MANIFEST), os.path.join(folder, "manifest.csv"))
+        code, out = run([os.path.join(ROOT, "tools", "make_example.py"), "--folder", folder])
+        checks.count(f"example: make_example exit code ({os.path.basename(folder)})", 0, code)
+        found = {}
+        data = os.path.join(folder, "data")
+        for name in sorted(os.listdir(data)) if os.path.isdir(data) else []:
+            with open(os.path.join(data, name), "rb") as f:
+                found[name] = hashlib.sha256(f.read()).hexdigest()
+        hashes.append(found)
+    checks.add(bool(hashes[0]) and hashes[0] == hashes[1], "example: the same bytes on every run", "identical",
+               "identical" if hashes[0] and hashes[0] == hashes[1] else "different")
+    data = os.path.join(folders[0], "data")
+    total = sum(os.path.getsize(os.path.join(data, n)) for n in os.listdir(data)) if os.path.isdir(data) else 0
+    checks.add(0 < total < EXAMPLE_MAX_BYTES, "example: total size", f"under {EXAMPLE_MAX_BYTES / 1e6:g} MB",
+               f"{total / 1e6:.1f} MB")
+
+    folder = folders[0]
+    out = os.path.join(folder, "results")
+    code, text = run(["-m", "suctionpeaks", "run", "--manifest", os.path.join(folder, "manifest.csv"), "--out", out,
+                      "--cache-dir", os.path.join(folder, "cache")])
+    checks.count("example: run exit code", 0, code)
+    checks.add(" 0 FAIL" in text, "example: run has no FAIL check", "0 FAIL",
+               next((x.strip() for x in text.splitlines() if x.strip().startswith("Checks:")), "no checks line")[:60])
+    for name, counts, _ in mk.RECORDINGS:
+        rid = os.path.splitext(name)[0]
+        s = read_summary(out, rid)
+        checks.count(f"example: {rid}: clusters", sum(counts), None if s is None else s.get("clusters_valid"))
+    checks.add("phantom/high: 4 recordings, 1 to 4 ml" in text, "example: phantom/high calibrated",
+               "4 recordings, 1 to 4 ml", next((x.strip() for x in text.splitlines() if "phantom/high: 4 recordings, 1 to" in x),
+                                               "not calibrated")[:60])
+    for sample, truth in mk.TRUTH.items():
+        row = {r["sample"]: r for r in read_csv_rows(os.path.join(out, "estimates", "estimates.csv"))}.get(sample, {})
+        try:
+            value = float(row["estimate_clusters"])
+        except (KeyError, ValueError):
+            value = None
+        ok = value is not None and abs(value - truth) <= EXAMPLE_TOLERANCE * truth
+        checks.add(ok, f"example: {sample} prediction", f"{truth:g} ml +-{EXAMPLE_TOLERANCE * 100:g}%",
+                   "missing" if value is None else f"{value:.3f} ml")
+    checks.add("NOT RELIABLE" not in text, "example: no NOT RELIABLE", "absent",
+               "absent" if "NOT RELIABLE" not in text else "present")
+
+
+def hand_check_checks(checks: Checks, tmp: str) -> None:
+    """9. The four hand-marked windows against the peaks tables of step 1."""
+    sl = load_tool("score_labels")
+    for labels, stem, start, expected in HAND_CHECK:
+        name = f"hand check {stem[:12]} at {start} s"
+        peaks = os.path.join(tmp, stem, f"t{THRESHOLD}", f"{stem}_peaks.csv")
+        if not (os.path.exists(os.path.join(ROOT, labels)) and os.path.exists(peaks)):
+            checks.fail(name, "/".join(map(str, expected)), "labels or peaks table missing")
+            continue
+        s = sl.score(sl.read_marks(os.path.join(ROOT, labels)), sl.read_detections(peaks), start, 10.0, (50.0,))
+        got = (s["marks"], s["detections"], s["groups"], *s["by_tolerance"][50.0])
+        checks.add(got == expected, name + " (50 ms)", "/".join(map(str, expected)), "/".join(map(str, got)))
+
+
 def main(argv=None) -> int:
     argparse.ArgumentParser(prog="python tools/golden_check.py",
                             description="Compare the program's results with the trusted reference numbers. "
@@ -665,6 +764,12 @@ def main(argv=None) -> int:
 
         print("File opener and cache checks (temporary copies) ...")
         opener_checks(checks, tmp)
+
+        print("The example (temporary folder) ...")
+        example_checks(checks, tmp)
+
+        print("Hand check (research/labels/) ...")
+        hand_check_checks(checks, tmp)
 
     with open(os.path.join(ROOT, MANIFEST), "rb") as f:
         same = f.read() == manifest_bytes

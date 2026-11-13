@@ -190,8 +190,9 @@ class DraftTest(unittest.TestCase):
         self.assertEqual(d.written, os.path.join(self.root, "manifest.draft.csv"))
         with open(p) as f:
             self.assertEqual(f.read(), "keep me\n")
-        with self.assertRaises(FileExistsError):
+        with self.assertRaises(FileExistsError) as cm:
             self.draft()                                             # both exist: nothing is written
+        self.assertIn("Move or rename manifest.draft.csv first.", str(cm.exception))
         with open(p) as f:
             self.assertEqual(f.read(), "keep me\n")
 
@@ -347,3 +348,85 @@ class AddTest(Project):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SuctionOrderTest(Project):
+    """The optional suction_order column: blank, first or re-suction."""
+    HEADER2 = "id,path,material,concentration,amount,unit,passes,suction_order,sample,source,notes"
+
+    def test_old_manifest_without_the_column_is_valid(self):
+        m = read_manifest(self.manifest("a,data/a.csv,phantom,high,4,ml,1,,instructor table,"))
+        self.assertEqual(list(m["suction_order"]), [""])
+
+    def test_values_are_read_in_lower_case(self):
+        m = read_manifest(self.manifest("a,data/a.csv,tumour,high,1,g,1,First,s,weighed,",
+                                        "b,data/b.csv,tumour,high,1,g,1,re-suction,s,weighed,",
+                                        "c,data/c,tumour,high,2,g,1,,c,weighed,", header=self.HEADER2))
+        self.assertEqual(list(m["suction_order"]), ["first", "re-suction", ""])
+
+    def test_a_wrong_value_is_a_plain_problem(self):
+        text = self.problems("a,data/a.csv,tumour,high,1,g,1,second,s,weighed,", header=self.HEADER2)
+        self.assertIn('row 2 (id a): suction_order "second" must be blank, first or re-suction', text)
+
+    def test_add_writes_the_suction_order(self):
+        p = self.manifest("a,data/a.csv,tumour,high,1,g,1,first,s,weighed,", header=self.HEADER2)
+        added = add_rows(p, [os.path.join(self.root, "data", "b.csv")], "tumour", "high", "1", "g", sample="s",
+                         suction_order="re-suction")
+        self.assertEqual(list(added["suction_order"]), ["re-suction"])
+        with open(p) as f:
+            self.assertTrue(f.read().endswith("b,data/b.csv,tumour,high,1,g,1,re-suction,s,entered by user (unconfirmed),\n"))
+
+    def test_add_refuses_a_suction_order_without_the_column(self):
+        p = self.manifest("a,data/a.csv,tumour,high,1,g,1,s,weighed,")
+        with open(p, "rb") as f:
+            before = f.read()
+        with self.assertRaises(ManifestError) as cm:
+            add_rows(p, [os.path.join(self.root, "data", "b.csv")], "tumour", "high", "1", "g", sample="s",
+                     suction_order="first")
+        self.assertIn("--suction-order needs a suction_order column", "\n".join(cm.exception.problems))
+        with open(p, "rb") as f:
+            self.assertEqual(f.read(), before)                       # nothing was written
+
+    def test_add_refuses_a_wrong_suction_order(self):
+        p = self.manifest("a,data/a.csv,tumour,high,1,g,1,first,s,weighed,", header=self.HEADER2)
+        with self.assertRaises(ManifestError) as cm:
+            add_rows(p, [os.path.join(self.root, "data", "b.csv")], "tumour", suction_order="later")
+        self.assertIn('--suction-order "later" must be first or re-suction', "\n".join(cm.exception.problems))
+
+    def test_add_command_option(self):
+        p = self.manifest("a,data/a.csv,tumour,high,1,g,1,first,s,weighed,", header=self.HEADER2)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = main(["add", os.path.join(self.root, "data", "b.csv"), "--material", "tumour",
+                                  "--suction-order", "re-suction", "--manifest", p])
+        self.assertEqual(code, 0, out.getvalue())
+        self.assertIn("suction order re-suction", out.getvalue())
+
+
+class DraftSuctionOrderTest(unittest.TestCase):
+    setUp, tearDown, draft = DraftTest.setUp, DraftTest.tearDown, DraftTest.draft
+    put = staticmethod(DraftTest.put)
+
+    def test_draft_fills_suction_order_for_tumour_names_only(self):
+        d = self.draft()
+        rows = {r["id"]: r for r in d.rows}
+        for name, *_ in TUMOURS:
+            r = rows[name]
+            self.assertEqual(r["suction_order"], "re-suction" if name.endswith("_resuc") else "first", name)
+            self.assertEqual(r["source"], UNCONFIRMED, name)
+        for name, *_ in PHANTOMS:
+            self.assertEqual(rows[name[:-4]]["suction_order"], "", name)   # phantom names stay blank
+        for name in REFERENCES:
+            self.assertEqual(rows[name[:-4]]["suction_order"], "", name)   # unknown names stay blank
+        with open(d.written) as f:
+            self.assertEqual(f.readline().strip(),
+                             "id,path,material,concentration,amount,unit,passes,suction_order,sample,source,notes")
+        m = read_manifest(d.written)
+        self.assertEqual(sorted(set(m["suction_order"])), ["", "first", "re-suction"])
+
+
+class SentencesTest(unittest.TestCase):
+    def test_each_problem_ends_with_a_full_stop(self):
+        from suctionpeaks.manifest import sentences
+        self.assertEqual(sentences(['row 2 (id a): the file "data/1.csv" does not exist', "done.", "why?"]),
+                         'row 2 (id a): the file "data/1.csv" does not exist. done. why?')

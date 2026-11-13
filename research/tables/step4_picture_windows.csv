@@ -1,0 +1,13 @@
+picture,group,why,time_s,t0_s,t1_s,height2,height1,width_ms,delay_ms,confirmed,n_valid_t20_in_window
+step4_false_t20.png,zero,tallest,239.392,238.892,239.892,52.47,22.0097,5.4,5.14,True,1
+step4_false_t20.png,zero,tallest,237.406,236.906,237.906,51.17,21.37,6.2,8.02,True,2
+step4_false_t20.png,zero,random,223.838,223.338,224.338,31.81,9.945,6.52,16.08,False,2
+step4_false_t20.png,zero,random,241.514,241.014,242.014,24.96,9.1,6.5,7,False,1
+step4_false_t20.png,water,tallest,323.745,323.245,324.245,38.95,21.73,4.36,4.4,True,3
+step4_false_t20.png,water,tallest,305.701,305.201,306.201,38.8,13.59,4.42,-3.54,False,2
+step4_false_t20.png,water,random,325.824,325.324,326.324,28.05,25.08,5,3.76,True,2
+step4_false_t20.png,water,random,300.065,299.565,300.565,31.32,23.3,5.7,5.18,True,1
+step4_real_low.png,low,random,175.958,175.458,176.458,115.75,41.51,6.5,7.04,True,1
+step4_real_low.png,low,random,179.07,178.57,179.57,196.64,63.22,4.54,4.34,True,2
+step4_real_low.png,low,random,185.046,184.546,185.546,242.49,88.23,5.4,5.16,True,1
+step4_real_low.png,low,random,198.3,197.8,198.8,215.96,98.84,2.7,2.9,True,2

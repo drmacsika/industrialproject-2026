@@ -405,6 +405,8 @@ def main(argv=None) -> int:
               t.js("document.querySelector('#card-peaks .main .hint').textContent") == "Peaks that overlap are counted as one group, so a person may count more peaks by eye.",
               t.js("document.querySelector('#card-peaks .main .hint').textContent"))
         check("card 2: the address", t.js("location.hash") == f"#{p['small']}/peaks", t.js("location.hash"))
+        legend = t.js("(document.querySelector('#detail .legend') || {}).textContent || ''")
+        check("card 2: the legend says peak groups", "peak groups (one marker per group)" in legend, legend[:80])
         shot("peaks.png")
 
         # ---- the toggle and the sticky header
@@ -412,6 +414,10 @@ def main(argv=None) -> int:
         check("card 2: \"See more information about this\" opens the details",
               t.js("!document.getElementById('more-peaks').hidden && "
                    "document.querySelector('#card-peaks .more-toggle').getAttribute('aria-expanded') === 'true'"))
+        note = t.js("(document.querySelector('#card-peaks .delay-note') || {}).textContent || ''")
+        check("card 2: the grey line about the 25 ms delay limit under the table",
+              note.startswith("A delay of -25.00 or 25.00 ms means the delay is beyond what the program can measure")
+              and t.js("document.querySelector('#card-peaks .delay-note').offsetParent !== null"), note[:60])
         t.js("window.scrollTo(0, 800)")
         time.sleep(0.3)
         top = t.js("document.getElementById('top').getBoundingClientRect().top")
@@ -427,18 +433,25 @@ def main(argv=None) -> int:
                     " || !document.querySelector('#card-volume .main .reason').hidden")
         check("card 3: the main result", ok and answer("volume").startswith("Estimated"), answer("volume"))
         check("card 3: the address", t.js("location.hash") == f"#{p['small']}/volume", t.js("location.hash"))
+        line = t.js("document.querySelector('#card-volume .main .setup-line').textContent")
+        check("card 3: a calibration recording has the grey line", line == "This recording was used to set up the method, so the difference is smaller than for a new recording.", line)
         shot("volume.png")
         t.js("document.querySelector('#card-volume .more-toggle').click()")
         ok = t.wait("!document.getElementById('more-volume').hidden && "
                     "document.querySelector('#card-volume .group-sentence').textContent.length > 0 && "
                     "!!document.querySelector('#card-volume .report-box iframe')", 30)
         check("card 3: the details (method, checks, report, update button)", ok)
+        loo = t.js("document.querySelector('#card-volume .more .loo-line').textContent")
+        check("card 3: the details show the estimate with its sample left out",
+              loo.startswith("Estimated without this recording's sample in the method (leave one sample out): "), loo)
         shot("volume_more.png")
         t.js("document.querySelector('#card-volume .more-toggle').click()")
         t.js("document.querySelector('.card[data-card=size]').click()")
         ok = t.wait("/^Predicted size: /.test(document.querySelector('#card-size .main .answer').textContent) || "
                     "!document.querySelector('#card-size .main .reason').hidden")
         check("card 4: the main result", ok and answer("size").startswith("Predicted size: "), answer("size"))
+        line = t.js("document.querySelector('#card-size .main .setup-line').textContent")
+        check("card 4: a calibration recording has the grey line", line == "This recording was used to set up the method, so the difference is smaller than for a new recording.", line)
         shot("size.png")
         t.js("document.querySelector('#card-size .more-toggle').click()")
         ok = t.wait("!document.getElementById('more-size').hidden && "
@@ -457,6 +470,8 @@ def main(argv=None) -> int:
         ok = t.wait(f"location.hash === '#{p['unknown']}/size' && "
                     "/^Predicted size: /.test(document.querySelector('#card-size .main .answer').textContent)")
         check("card 4 is drawn again for another recording", ok and answer("size") != before, answer("size"))
+        check("card 4: no grey setup line for a sample to predict",
+              t.js("document.querySelector('#card-size .main .setup-line').hidden"))
         t.call("Page.reload")
         ok = t.wait(f"document.getElementById('pick-input').value === '{p['unknown']}' && "
                     "document.querySelector('.card[data-card=size]').getAttribute('aria-pressed') === 'true' && "

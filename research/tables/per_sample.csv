@@ -1,0 +1,309 @@
+measure,param,kind,sample,group,amount,value,passes,value_per_unit,ratio_to_high
+relprom,r=0.5;floor=40,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,586.5,4,146.625,0.9616075921224039
+relprom,r=0.5;floor=40,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,646.0,3,161.5,1.059161985526126
+relprom,r=0.5;floor=40,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,303.6666666666667,3,151.83333333333334,0.9957652928940153
+relprom,r=0.5;floor=40,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,167.33333333333334,3,167.33333333333334,1.0974186103903307
+relprom,r=0.5;floor=40,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,137.0,1,137.0,0.898484161096466
+relprom,r=0.5;floor=40,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,196.0,1,65.33333333333333,0.42847419847909324
+relprom,r=0.5;floor=40,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,154.5,2,77.25,0.5066270178445401
+relprom,r=0.5;floor=40,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,53.0,1,53.0,0.3475887630519175
+relprom,r=0.5;floor=40,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,83.0,1,83.0,0.5443371194963991
+relprom,r=0.5;floor=40,candidate,1gr_1,tumour_high,1.0,123.0,2,123.0,0.8066682614223746
+relprom,r=0.5;floor=40,candidate,1gr_2,tumour_high,1.0,119.0,2,119.0,0.780435147229777
+relprom,r=0.5;floor=40,candidate,1gr_3,tumour_high,1.0,98.5,2,98.5,0.6459904369927146
+relprom,r=0.5;floor=40,candidate,2gr,tumour_high,2.0,205.5,2,102.75,0.6738631208223494
+relprom,r=0.5;floor=40,candidate,3gr,tumour_high,3.0,280.0,2,93.33333333333333,0.612105997827276
+maxima,k=10;floor=40,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,586.5,4,146.625,0.9544056039660278
+maxima,k=10;floor=40,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,652.6666666666666,3,163.16666666666666,1.0620779611057019
+maxima,k=10;floor=40,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,309.0,3,154.5,1.0056652399846635
+maxima,k=10;floor=40,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,169.0,3,169.0,1.1000480618602468
+maxima,k=10;floor=40,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,137.0,1,137.0,0.8917549377210285
+maxima,k=10;floor=40,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,192.0,1,64.0,0.4165862482784367
+maxima,k=10;floor=40,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,150.0,2,75.0,0.48818700970129303
+maxima,k=10;floor=40,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,58.0,1,58.0,0.3775312875023333
+maxima,k=10;floor=40,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,77.0,1,77.0,0.5012053299599941
+maxima,k=10;floor=40,candidate,1gr_1,tumour_high,1.0,120.5,2,120.5,0.7843537955867441
+maxima,k=10;floor=40,candidate,1gr_2,tumour_high,1.0,135.5,2,135.5,0.8819911975270027
+maxima,k=10;floor=40,candidate,1gr_3,tumour_high,1.0,104.5,2,104.5,0.680207233517135
+maxima,k=10;floor=40,candidate,2gr,tumour_high,2.0,214.5,2,107.25,0.698107423872849
+maxima,k=10;floor=40,candidate,3gr,tumour_high,3.0,288.5,2,96.16666666666667,0.6259642324392135
+coinc,r=0.5,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,352.75,4,88.1875,0.9158291959562664
+coinc,r=0.5,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,457.6666666666667,3,114.41666666666667,1.188219689154693
+coinc,r=0.5,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,199.0,3,99.5,1.0333097660966521
+coinc,r=0.5,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,133.0,3,133.0,1.3812080290538165
+coinc,r=0.5,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,62.0,1,62.0,0.6438714120401249
+coinc,r=0.5,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,97.0,1,32.333333333333336,0.33578240305318346
+coinc,r=0.5,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,94.0,2,47.0,0.48809607041751407
+coinc,r=0.5,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,30.0,1,30.0,0.3115506832452217
+coinc,r=0.5,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,44.0,1,44.0,0.4569410020929919
+coinc,r=0.5,candidate,1gr_1,tumour_high,1.0,92.0,2,92.0,0.9554220952853467
+coinc,r=0.5,candidate,1gr_2,tumour_high,1.0,77.0,2,77.0,0.7996467536627359
+coinc,r=0.5,candidate,1gr_3,tumour_high,1.0,65.0,2,65.0,0.6750264803646471
+coinc,r=0.5,candidate,2gr,tumour_high,2.0,144.5,2,72.25,0.7503178954822424
+coinc,r=0.5,candidate,3gr,tumour_high,3.0,212.0,2,70.66666666666667,0.7338749427554112
+tabove,f=0.1;div=delay,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,1094.6581076724347,4,273.66452691810866,1.0256430910407013
+tabove,f=0.1;div=delay,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,1112.7182614376425,3,278.1795653594106,1.042564604527505
+tabove,f=0.1;div=delay,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,540.250739233171,3,270.1253696165855,1.0123789962188696
+tabove,f=0.1;div=delay,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,270.72639720007595,3,270.72639720007595,1.0146315343737922
+tabove,f=0.1;div=delay,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,242.92461908580592,1,242.92461908580592,0.9104357075976007
+tabove,f=0.1;div=delay,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,755.6495699565814,1,251.88318998552714,0.9440107436184251
+tabove,f=0.1;div=delay,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,404.9594430487682,2,202.4797215243841,0.7588558509794492
+tabove,f=0.1;div=delay,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,192.99923235420704,1,192.99923235420704,0.7233247636054981
+tabove,f=0.1;div=delay,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,405.16666666666663,1,405.16666666666663,1.518488337039782
+tabove,f=0.1;div=delay,candidate,1gr_1,tumour_high,1.0,703.3733242022139,2,703.3733242022139,2.6361107101257835
+tabove,f=0.1;div=delay,candidate,1gr_2,tumour_high,1.0,734.2811041954546,2,734.2811041954546,2.7519472468025277
+tabove,f=0.1;div=delay,candidate,1gr_3,tumour_high,1.0,517.329902492609,2,517.329902492609,1.9388550144063046
+tabove,f=0.1;div=delay,candidate,2gr,tumour_high,2.0,1242.8360510453917,2,621.4180255226959,2.328957690290012
+tabove,f=0.1;div=delay,candidate,3gr,tumour_high,3.0,1159.5841525066164,2,386.5280508355388,1.4486343162463653
+intH,div=delay,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,545.5432006029575,4,136.38580015073939,1.0507292484403294
+intH,div=delay,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,548.7276761604294,3,137.18191904010735,1.0568626245056545
+intH,div=delay,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,264.6244977080814,3,132.3122488540407,1.019346219651902
+intH,div=delay,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,129.28540010912297,3,129.28540010912297,0.9960270874301104
+intH,div=delay,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,115.12671352145473,1,115.12671352145473,0.8869472118072802
+intH,div=delay,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,331.6421492610684,1,110.54738308702281,0.851667612168516
+intH,div=delay,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,163.52532702878057,2,81.76266351439028,0.6299073795805941
+intH,div=delay,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,74.69404340467283,1,74.69404340467283,0.5754500542051902
+intH,div=delay,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,162.09956563646304,1,162.09956563646304,1.2488305570334792
+intH,div=delay,candidate,1gr_1,tumour_high,1.0,261.8114175811611,2,261.8114175811611,2.0170202009601166
+intH,div=delay,candidate,1gr_2,tumour_high,1.0,315.32280552684836,2,315.32280552684836,2.429277051578198
+intH,div=delay,candidate,1gr_3,tumour_high,1.0,230.03961116100447,2,230.03961116100447,1.7722471656107923
+intH,div=delay,candidate,2gr,tumour_high,2.0,577.4562232078852,2,288.7281116039426,2.2243889860520896
+intH,div=delay,candidate,3gr,tumour_high,3.0,451.42025037358826,2,150.4734167911961,1.1592615943926385
+occup,f=0.25,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,753.2125461207397,4,188.30313653018493,1.080007722084191
+occup,f=0.25,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,806.8018551504157,3,201.70046378760392,1.1568477427015966
+occup,f=0.25,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,375.10660323829075,3,187.55330161914537,1.0757070635336565
+occup,f=0.25,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,180.13641520731304,3,180.13641520731304,1.0331677052085433
+occup,f=0.25,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,125.56331881550976,1,125.56331881550976,0.7201651360147769
+occup,f=0.25,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,521.9393030278488,1,173.9797676759496,0.9978564140715674
+occup,f=0.25,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,260.51030062534716,2,130.25515031267358,0.7470750130408693
+occup,f=0.25,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,119.19490967153307,1,119.19490967153307,0.683639291678754
+occup,f=0.25,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,201.11968231578987,1,201.11968231578987,1.1535166857369556
+occup,f=0.25,candidate,1gr_1,tumour_high,1.0,314.9836919068216,2,314.9836919068216,1.8065807392189857
+occup,f=0.25,candidate,1gr_2,tumour_high,1.0,384.40420028456174,2,384.40420028456174,2.2047402521220074
+occup,f=0.25,candidate,1gr_3,tumour_high,1.0,208.04478544293258,2,208.04478544293258,1.193235433875517
+occup,f=0.25,candidate,2gr,tumour_high,2.0,650.5747002673004,2,325.2873501336502,1.8656771019017566
+occup,f=0.25,candidate,3gr,tumour_high,3.0,715.1289796091193,2,238.37632653637309,1.367201195717081
+burst_cum,,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,277.64394,4,69.410985,1.4106414070047297
+burst_cum,,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,134.28034,3,33.570085,0.6822457848374919
+burst_cum,,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,84.38698,3,42.19349,0.8574994880138929
+burst_cum,,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,60.24822,3,60.24822,1.2244262753270323
+burst_cum,,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,48.69536,1,48.69536,0.9896371755133837
+burst_cum,,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,66.04018,1,22.013393333333337,0.44737881395404316
+burst_cum,,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,61.37425,2,30.687125,0.6236553073973813
+burst_cum,,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,33.7051,1,33.7051,0.6849896984927548
+burst_cum,,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,44.35532,1,44.35532,0.9014344201129696
+burst_cum,,candidate,1gr_1,tumour_high,1.0,104.05085,2,104.05085,2.1146283609725187
+burst_cum,,candidate,1gr_2,tumour_high,1.0,69.22522,2,69.22522,1.4068660996672495
+burst_cum,,candidate,1gr_3,tumour_high,1.0,77.27953,2,77.27953,1.5705540690982014
+burst_cum,,candidate,2gr,tumour_high,2.0,137.48775,2,68.743875,1.3970837116481962
+burst_cum,,candidate,3gr,tumour_high,3.0,157.84848,2,52.61616,1.0693197045624117
+unitarea,stat=median,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,1030.3218123333081,4,257.58045308332703,1.0201475593747449
+unitarea,stat=median,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,1190.8607523426217,3,297.7151880856554,1.1791012046093556
+unitarea,stat=median,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,518.2514196685207,3,259.12570983426036,1.0262675497862923
+unitarea,stat=median,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,251.517575602125,3,251.517575602125,0.996135528992783
+unitarea,stat=median,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,205.3320782232961,1,205.3320782232961,0.8132178352566088
+unitarea,stat=median,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,541.0240645910197,1,180.34135486367325,0.7142420584181338
+unitarea,stat=median,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,235.6999987112593,2,117.84999935562965,0.4667450024869254
+unitarea,stat=median,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,320.78716482718625,1,320.78716482718625,1.270477784163742
+unitarea,stat=median,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,203.49115060477936,1,203.49115060477936,0.8059268401731898
+unitarea,stat=median,candidate,1gr_1,tumour_high,1.0,262.7632493669361,2,262.7632493669361,1.0406740275759243
+unitarea,stat=median,candidate,1gr_2,tumour_high,1.0,372.78144570314134,2,372.78144570314134,1.4764011688853753
+unitarea,stat=median,candidate,1gr_3,tumour_high,1.0,221.83781763525474,2,221.83781763525474,0.8785888274077018
+unitarea,stat=median,candidate,2gr,tumour_high,2.0,491.23957679578166,2,245.61978839789083,0.972777338764875
+unitarea,stat=median,candidate,3gr,tumour_high,3.0,625.3132027771549,2,208.4377342590516,0.8255177880954546
+campbell,,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,1038.799586238455,4,259.69989655961376,1.0105334449510814
+campbell,,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,1193.1666522984563,3,298.29166307461406,1.1607001230275167
+campbell,,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,485.00817913048985,3,242.50408956524493,0.9436218353935298
+campbell,,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,269.58869204147805,3,269.58869204147805,1.0490123149740858
+campbell,,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,221.3460592165448,1,221.3460592165448,0.861292586980666
+campbell,,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,4145.528032417024,1,1381.8426774723414,5.37696880031683
+campbell,,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,367.82446896584173,2,183.91223448292087,0.715631643842475
+campbell,,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,206.45152939533003,1,206.45152939533003,0.8033356115234049
+campbell,,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,192.183967132415,1,192.183967132415,0.7478182661736429
+campbell,,candidate,1gr_1,tumour_high,1.0,987.0244773121178,2,987.0244773121178,3.840668627606859
+campbell,,candidate,1gr_2,tumour_high,1.0,687.1154405077158,2,687.1154405077158,2.6736750471363937
+campbell,,candidate,1gr_3,tumour_high,1.0,456.2079190902553,2,456.2079190902553,1.7751772957923184
+campbell,,candidate,2gr,tumour_high,2.0,1066.8084885410262,2,533.4042442705131,2.075560428228657
+campbell,,candidate,3gr,tumour_high,3.0,1444.3974555805846,2,481.46581852686154,1.8734597844187344
+f6,beta=-1.5,candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,286.41980122839715,4,71.60495030709929,1.01704666073392
+f6,beta=-1.5,candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,272.889139425175,3,68.22228485629375,0.9690007004146
+f6,beta=-1.5,candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,122.00112703568358,3,61.00056351784179,0.8664264015634315
+f6,beta=-1.5,candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,78.97748165186165,3,78.97748165186165,1.1217630016180125
+f6,beta=-1.5,candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,73.50288928311272,1,73.50288928311272,1.044004189362214
+f6,beta=-1.5,candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,164.16516936152092,1,54.72172312050697,0.7772443878618246
+f6,beta=-1.5,candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,175.08612001595856,2,87.54306000797928,1.2434248815157276
+f6,beta=-1.5,candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,62.72808083360266,1,62.72808083360266,0.8909633324574457
+f6,beta=-1.5,candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,63.83700776726569,1,63.83700776726569,0.9067140651937
+f6,beta=-1.5,candidate,1gr_1,tumour_high,1.0,90.03751396844731,2,90.03751396844731,1.2788550586189575
+f6,beta=-1.5,candidate,1gr_2,tumour_high,1.0,100.75621500771281,2,100.75621500771281,1.431098989417543
+f6,beta=-1.5,candidate,1gr_3,tumour_high,1.0,67.56890634086403,2,67.56890634086403,0.959720386211977
+f6,beta=-1.5,candidate,2gr,tumour_high,2.0,97.53840907205303,2,48.769204536026514,0.6926973122289514
+f6,beta=-1.5,candidate,3gr,tumour_high,3.0,157.82707623558815,2,52.60902541186272,0.747236516331973
+prog_nclu,T=85,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,456.75,4,114.1875,1.007149158299415
+prog_nclu,T=85,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,450.0,3,112.5,0.9922651805905567
+prog_nclu,T=85,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,225.33333333333334,3,112.66666666666667,0.9937352030803205
+prog_nclu,T=85,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,125.66666666666667,3,125.66666666666667,1.108396957281896
+prog_nclu,T=85,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,103.0,1,103.0,0.9084738986740207
+prog_nclu,T=85,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,109.0,1,36.333333333333336,0.3204649027685057
+prog_nclu,T=85,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,78.0,2,39.0,0.3439852626047263
+prog_nclu,T=85,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,34.0,1,34.0,0.29988458791181266
+prog_nclu,T=85,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,35.0,1,35.0,0.3087047228503954
+prog_nclu,T=85,reference,1gr_1,tumour_high,1.0,70.5,2,70.5,0.6218195131700821
+prog_nclu,T=85,reference,1gr_2,tumour_high,1.0,84.0,2,84.0,0.7408913348409489
+prog_nclu,T=85,reference,1gr_3,tumour_high,1.0,71.0,2,71.0,0.6262295806393735
+prog_nclu,T=85,reference,2gr,tumour_high,2.0,136.0,2,68.0,0.5997691758236253
+prog_nclu,T=85,reference,3gr,tumour_high,3.0,194.5,2,64.83333333333333,0.5718387485181133
+prog_nclu,T=50,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,482.0,4,120.5,1.0073929629623426
+prog_nclu,T=50,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,473.6666666666667,3,118.41666666666667,0.9899760721780698
+prog_nclu,T=50,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,238.66666666666666,3,119.33333333333333,0.9976395041231497
+prog_nclu,T=50,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,135.66666666666666,3,135.66666666666666,1.134187927871849
+prog_nclu,T=50,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,106.0,1,106.0,0.8861714031038035
+prog_nclu,T=50,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,136.0,1,45.333333333333336,0.37899154346577757
+prog_nclu,T=50,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,120.5,2,60.25,0.5036964814811713
+prog_nclu,T=50,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,43.0,1,43.0,0.359484625787392
+prog_nclu,T=50,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,54.0,1,54.0,0.4514458091283527
+prog_nclu,T=50,reference,1gr_1,tumour_high,1.0,91.5,2,91.5,0.7649498432452643
+prog_nclu,T=50,reference,1gr_2,tumour_high,1.0,97.0,2,97.0,0.8109304349157447
+prog_nclu,T=50,reference,1gr_3,tumour_high,1.0,85.5,2,85.5,0.7147891977865585
+prog_nclu,T=50,reference,2gr,tumour_high,2.0,166.5,2,83.25,0.6959789557395437
+prog_nclu,T=50,reference,3gr,tumour_high,3.0,228.5,2,76.16666666666667,0.636761527073016
+prog_nclu,T=40,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,495.75,4,123.9375,1.0028321158679265
+prog_nclu,T=40,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,486.0,3,121.5,0.9831092452078916
+prog_nclu,T=40,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,244.0,3,122.0,0.9871549622663602
+prog_nclu,T=40,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,137.66666666666666,3,137.66666666666666,1.1139207634317125
+prog_nclu,T=40,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,114.0,1,114.0,0.9224234893308613
+prog_nclu,T=40,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,146.0,1,48.666666666666664,0.39378312702428575
+prog_nclu,T=40,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,130.5,2,65.25,0.527966076130164
+prog_nclu,T=40,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,46.0,1,46.0,0.37220596937911943
+prog_nclu,T=40,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,61.0,1,61.0,0.4935774811331801
+prog_nclu,T=40,reference,1gr_1,tumour_high,1.0,104.0,2,104.0,0.8415091481614875
+prog_nclu,T=40,reference,1gr_2,tumour_high,1.0,103.5,2,103.5,0.8374634311030188
+prog_nclu,T=40,reference,1gr_3,tumour_high,1.0,88.5,2,88.5,0.7160919193489581
+prog_nclu,T=40,reference,2gr,tumour_high,2.0,177.0,2,88.5,0.7160919193489581
+prog_nclu,T=40,reference,3gr,tumour_high,3.0,244.5,2,81.5,0.6594518805303964
+prog_nclu,T=30,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,516.0,4,129.0,1.011216702959722
+prog_nclu,T=30,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,504.3333333333333,3,126.08333333333333,0.9883532762132168
+prog_nclu,T=30,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,252.33333333333334,3,126.16666666666667,0.9890065169774027
+prog_nclu,T=30,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,147.0,3,147.0,1.1523167080238694
+prog_nclu,T=30,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,112.0,1,112.0,0.8779555870658052
+prog_nclu,T=30,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,151.0,1,50.333333333333336,0.3945574215682637
+prog_nclu,T=30,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,144.5,2,72.25,0.5663597425491467
+prog_nclu,T=30,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,55.0,1,55.0,0.4311389043626722
+prog_nclu,T=30,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,68.0,1,68.0,0.5330444635756675
+prog_nclu,T=30,reference,1gr_1,tumour_high,1.0,122.0,2,122.0,0.9563444787681094
+prog_nclu,T=30,reference,1gr_2,tumour_high,1.0,115.5,2,115.5,0.9053916991616117
+prog_nclu,T=30,reference,1gr_3,tumour_high,1.0,90.5,2,90.5,0.7094194699058516
+prog_nclu,T=30,reference,2gr,tumour_high,2.0,197.5,2,98.75,0.7740903055602524
+prog_nclu,T=30,reference,3gr,tumour_high,3.0,278.5,2,92.83333333333333,0.7277102113030558
+prog_nclu,T=20,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,547.75,4,136.9375,1.0180914572268573
+prog_nclu,T=20,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,517.6666666666666,3,129.41666666666666,0.962176195389204
+prog_nclu,T=20,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,267.0,3,133.5,0.9925346200988441
+prog_nclu,T=20,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,164.66666666666666,3,164.66666666666666,1.2242499433928313
+prog_nclu,T=20,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,113.0,1,113.0,0.840122936862692
+prog_nclu,T=20,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,159.0,1,53.0,0.3940399615373688
+prog_nclu,T=20,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,169.5,2,84.75,0.630092202647019
+prog_nclu,T=20,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,65.0,1,65.0,0.48325655660243344
+prog_nclu,T=20,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,91.0,1,91.0,0.6765591792434068
+prog_nclu,T=20,reference,1gr_1,tumour_high,1.0,147.5,2,147.5,1.0966206476747529
+prog_nclu,T=20,reference,1gr_2,tumour_high,1.0,128.0,2,128.0,0.9516436806940228
+prog_nclu,T=20,reference,1gr_3,tumour_high,1.0,107.5,2,107.5,0.7992319974578708
+prog_nclu,T=20,reference,2gr,tumour_high,2.0,229.0,2,114.5,0.851275011245825
+prog_nclu,T=20,reference,3gr,tumour_high,3.0,309.5,2,103.16666666666667,0.7670148936843751
+prog_nclu_withplateau,T=85,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,470.5,4,117.625,1.0266514880695548
+prog_nclu_withplateau,T=85,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,451.6666666666667,3,112.91666666666667,0.9855563346328352
+prog_nclu_withplateau,T=85,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,229.66666666666666,3,114.83333333333333,1.002285335146898
+prog_nclu_withplateau,T=85,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,125.66666666666667,3,125.66666666666667,1.0968405554437752
+prog_nclu_withplateau,T=85,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,103.0,1,103.0,0.8990019406687707
+prog_nclu_withplateau,T=85,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,111.0,1,37.0,0.32294244470625744
+prog_nclu_withplateau,T=85,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,80.0,2,40.0,0.349126967250008
+prog_nclu_withplateau,T=85,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,36.0,1,36.0,0.3142142705250072
+prog_nclu_withplateau,T=85,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,35.0,1,35.0,0.305486096343757
+prog_nclu_withplateau,T=85,reference,1gr_1,tumour_high,1.0,75.0,2,75.0,0.654613063593765
+prog_nclu_withplateau,T=85,reference,1gr_2,tumour_high,1.0,92.5,2,92.5,0.8073561117656436
+prog_nclu_withplateau,T=85,reference,1gr_3,tumour_high,1.0,76.5,2,76.5,0.6677053248656404
+prog_nclu_withplateau,T=85,reference,2gr,tumour_high,2.0,140.0,2,70.0,0.610972192687514
+prog_nclu_withplateau,T=85,reference,3gr,tumour_high,3.0,212.0,2,70.66666666666667,0.6167909754750143
+prog_sumh,T=85,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,184328.45666122437,4,46082.11416530609,0.979479080223484
+prog_sumh,T=85,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,192892.96521759033,3,48223.24130439758,1.024988911506741
+prog_sumh,T=85,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,95185.00375874837,3,47592.501879374184,1.0115824937875704
+prog_sumh,T=85,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,50725.97304534912,3,50725.97304534912,1.0781846779787339
+prog_sumh,T=85,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,42966.34765625,1,42966.34765625,0.9132532099534295
+prog_sumh,T=85,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,25009.29296875,1,8336.430989583334,0.17719151792239382
+prog_sumh,T=85,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,13425.68994140625,2,6712.844970703125,0.14268206519347013
+prog_sumh,T=85,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,7110.712959289551,1,7110.712959289551,0.15113878161305655
+prog_sumh,T=85,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,6941.2294921875,1,6941.2294921875,0.1475363967512269
+prog_sumh,T=85,reference,1gr_1,tumour_high,1.0,18637.75390625,2,18637.75390625,0.3961469733797344
+prog_sumh,T=85,reference,1gr_2,tumour_high,1.0,23596.3251953125,2,23596.3251953125,0.501541808955444
+prog_sumh,T=85,reference,1gr_3,tumour_high,1.0,23524.701171875,2,23524.701171875,0.5000194345186547
+prog_sumh,T=85,reference,2gr,tumour_high,2.0,50497.67578125,2,25248.837890625,0.5366661005418947
+prog_sumh,T=85,reference,3gr,tumour_high,3.0,65395.60793304443,2,21798.535977681477,0.46332965308507246
+prog_hdelay,T=85,reference,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,14990.799983775898,4,3747.6999959439745,1.0150789393469326
+prog_hdelay,T=85,reference,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,14641.982950906813,3,3660.4957377267033,0.9914593310449005
+prog_hdelay,T=85,reference,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,7565.751887585505,3,3782.8759437927524,1.0246064799375627
+prog_hdelay,T=85,reference,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,3895.3222579598555,3,3895.3222579598555,1.055062996051912
+prog_hdelay,T=85,reference,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,3393.55419921875,1,3393.55419921875,0.9191571899798336
+prog_hdelay,T=85,reference,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,2604.140869140625,1,868.0469563802084,0.23511385242665706
+prog_hdelay,T=85,reference,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,1063.7457885742188,2,531.8728942871094,0.14405981641664287
+prog_hdelay,T=85,reference,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,713.5321334429599,1,713.5321334429599,0.19326291912082424
+prog_hdelay,T=85,reference,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,848.1263427734375,1,848.1263427734375,0.22971827771337008
+prog_hdelay,T=85,reference,1gr_1,tumour_high,1.0,1811.2584838867188,2,1811.2584838867188,0.49058631766061694
+prog_hdelay,T=85,reference,1gr_2,tumour_high,1.0,2459.4603271484375,2,2459.4603271484375,0.6661542767429716
+prog_hdelay,T=85,reference,1gr_3,tumour_high,1.0,2929.43115234375,2,2929.43115234375,0.7934476799715026
+prog_hdelay,T=85,reference,2gr,tumour_high,2.0,5955.868408203125,2,2977.9342041015625,0.8065849178471849
+prog_hdelay,T=85,reference,3gr,tumour_high,3.0,8091.247849726803,2,2697.082616575601,0.7305151865751258
+tabove,f=0.1;div=none,variant of a chosen candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,22.61081,4,5.6527025,1.0411306916960372
+tabove,f=0.1;div=none,variant of a chosen candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,21.621480000000002,3,5.4053700000000005,0.9955762941660221
+tabove,f=0.1;div=none,variant of a chosen candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,10.721846666666666,3,5.360923333333333,0.9873899817233895
+tabove,f=0.1;div=none,variant of a chosen candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,4.754066666666667,3,4.754066666666667,0.8756174090243986
+tabove,f=0.1;div=none,variant of a chosen candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,6.05854,1,6.05854,1.1158789872398396
+tabove,f=0.1;div=none,variant of a chosen candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,15.61172,1,5.203906666666667,0.9584702091412534
+tabove,f=0.1;div=none,variant of a chosen candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,9.10136,2,4.55068,0.8381570790409228
+tabove,f=0.1;div=none,variant of a chosen candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,2.5225,1,2.5225,0.46460116551388536
+tabove,f=0.1;div=none,variant of a chosen candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,4.6189,1,4.6189,0.8507220310771398
+tabove,f=0.1;div=none,variant of a chosen candidate,1gr_1,tumour_high,1.0,12.32365,2,12.32365,2.269804619776093
+tabove,f=0.1;div=none,variant of a chosen candidate,1gr_2,tumour_high,1.0,13.73293,2,13.73293,2.5293697854987522
+tabove,f=0.1;div=none,variant of a chosen candidate,1gr_3,tumour_high,1.0,8.95474,2,8.95474,1.6493092728934826
+tabove,f=0.1;div=none,variant of a chosen candidate,2gr,tumour_high,2.0,20.11207,2,10.056035,1.8521488925464518
+tabove,f=0.1;div=none,variant of a chosen candidate,3gr,tumour_high,3.0,18.07721,2,6.025736666666667,1.109837176774267
+tabove,f=0.1;div=lag,variant of a chosen candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,1902.060745924824,4,475.515186481206,1.1802392096817766
+tabove,f=0.1;div=lag,variant of a chosen candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,1314.6690384979584,3,328.6672596244896,0.8157594074291763
+tabove,f=0.1;div=lag,variant of a chosen candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,766.7999912714877,3,383.39999563574384,0.9516072687176131
+tabove,f=0.1;div=lag,variant of a chosen candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,315.8308882176807,3,315.8308882176807,0.7838992496990663
+tabove,f=0.1;div=lag,variant of a chosen candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,560.9759259259259,1,560.9759259259259,1.392354655094671
+tabove,f=0.1;div=lag,variant of a chosen candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,2109.691891891892,1,703.2306306306306,1.7454339783789776
+tabove,f=0.1;div=lag,variant of a chosen candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,655.4261721611722,2,327.7130860805861,0.8133911275900204
+tabove,f=0.1;div=lag,variant of a chosen candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,331.9078947368421,1,331.9078947368421,0.8238027354502491
+tabove,f=0.1;div=lag,variant of a chosen candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,744.983870967742,1,744.983870967742,1.8490664443403424
+tabove,f=0.1;div=lag,variant of a chosen candidate,1gr_1,tumour_high,1.0,1267.876984126984,2,1267.876984126984,3.1468987158812625
+tabove,f=0.1;div=lag,variant of a chosen candidate,1gr_2,tumour_high,1.0,1400.143875,2,1400.143875,3.4751880643376527
+tabove,f=0.1;div=lag,variant of a chosen candidate,1gr_3,tumour_high,1.0,802.570294117647,2,802.570294117647,1.9919972202211051
+tabove,f=0.1;div=lag,variant of a chosen candidate,2gr,tumour_high,2.0,2279.7151785714286,2,1139.8575892857143,2.829151746516339
+tabove,f=0.1;div=lag,variant of a chosen candidate,3gr,tumour_high,3.0,1508.5104715489992,2,502.8368238496664,1.2480521178952524
+intH,div=none,variant of a chosen candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,11.326028900212481,4,2.8315072250531204,1.0609512890706876
+intH,div=none,variant of a chosen candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,10.836921638713854,3,2.7092304096784634,1.0151347911478308
+intH,div=none,variant of a chosen candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,5.282388363499089,3,2.6411941817495443,0.9896419641876807
+intH,div=none,variant of a chosen candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,2.327419359993792,3,2.327419359993792,0.8720721417714778
+intH,div=none,variant of a chosen candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,2.871260235225081,1,2.871260235225081,1.0758465388561056
+intH,div=none,variant of a chosen candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,6.851726753129098,1,2.283908917709699,0.8557690013730005
+intH,div=none,variant of a chosen candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,3.751330266932193,2,1.8756651334660965,0.7028021414207994
+intH,div=none,variant of a chosen candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,0.9762511601211561,1,0.9762511601211561,0.3657963213453795
+intH,div=none,variant of a chosen candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,1.8479350482556787,1,1.8479350482556787,0.6924118201849139
+intH,div=none,variant of a chosen candidate,1gr_1,tumour_high,1.0,4.590918853983285,2,4.590918853983285,1.7201938363625802
+intH,div=none,variant of a chosen candidate,1gr_2,tumour_high,1.0,5.884635590227623,2,5.884635590227623,2.204942886926985
+intH,div=none,variant of a chosen candidate,1gr_3,tumour_high,1.0,4.005437072938516,2,4.005437072938516,1.5008168046422403
+intH,div=none,variant of a chosen candidate,2gr,tumour_high,2.0,9.363580627466991,2,4.6817903137334955,1.7542429080049498
+intH,div=none,variant of a chosen candidate,3gr,tumour_high,3.0,7.180156847852499,2,2.393385615950833,0.896789360810704
+intH,div=lag,variant of a chosen candidate,1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction),phantom_high,4.0,962.578754223267,4,240.64468855581674,1.223393280956758
+intH,div=lag,variant of a chosen candidate,2. suction_HIGH_CONC_4ml_(and_2_times_resuction),phantom_high,4.0,646.7859930643622,3,161.69649826609054,0.8220352201419476
+intH,div=lag,variant of a chosen candidate,3. suction_HIGH_CONC_2ml_(and_2_times_resuction,phantom_high,2.0,380.8924521139202,3,190.4462260569601,0.9681935418558613
+intH,div=lag,variant of a chosen candidate,4. suction_HIGH_CONC_1ml_(and_2_times_resuction),phantom_high,1.0,149.46960281919834,3,149.46960281919834,0.7598759353205867
+intH,div=lag,variant of a chosen candidate,5. suction_HIGH_CONC_1ml_and_no_resuction,phantom_high,1.0,265.8574291875075,1,265.8574291875075,1.3515702113034316
+intH,div=lag,variant of a chosen candidate,6. suction_MIDDLE_CONC_3ml_(and_no_resuction),phantom_middle,3.0,925.9090206931213,1,308.63634023104044,1.5690503171448953
+intH,div=lag,variant of a chosen candidate,7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction),phantom_middle,2.0,278.8358973362401,2,139.41794866812006,0.7087751766679478
+intH,div=lag,variant of a chosen candidate,8. suction_MIDDLE_CONC_1ml_(and_no_resuction),phantom_middle,1.0,128.45410001594158,1,128.45410001594158,0.6530369891559019
+intH,div=lag,variant of a chosen candidate,9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)),phantom_middle,1.0,298.0540400412385,1,298.0540400412385,1.5152518517519296
+intH,div=lag,variant of a chosen candidate,1gr_1,tumour_high,1.0,471.27982525178413,2,471.27982525178413,2.395899843556183
+intH,div=lag,variant of a chosen candidate,1gr_2,tumour_high,1.0,600.2188706884158,2,600.2188706884158,3.051402205926277
+intH,div=lag,variant of a chosen candidate,1gr_3,tumour_high,1.0,345.83206270400365,2,345.83206270400365,1.7581465204596038
+intH,div=lag,variant of a chosen candidate,2gr,tumour_high,2.0,1055.8476621475502,2,527.9238310737751,2.683867537939871
+intH,div=lag,variant of a chosen candidate,3gr,tumour_high,3.0,586.4019087911497,2,195.46730293038323,0.9937197720293911

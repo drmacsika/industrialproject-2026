@@ -47,7 +47,7 @@ from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import viewer_data as V
-from .manifest import REFERENCE, ManifestError, group_name
+from .manifest import REFERENCE, ManifestError, group_name, sentences
 from .summary import fmt
 from .viewer_jobs import Busy, JobError, JobRunner
 
@@ -60,6 +60,8 @@ NEW_PREFIX = "new:"             # the key of a file that is not in the manifest:
 VOLUME_UNITS = ("ml", "l", "ul", "µl", "dl", "cl", "cc", "cm3", "mm3")
 MASS_UNITS = ("g", "mg", "kg", "ug", "µg")
 WHAT = {"volume": "the volume estimate", "size": "the size prediction"}
+CALIBRATION_NOTE = ("This recording was used to set up the method, so the difference is smaller than for a new "
+                    "recording.")
 STALE = {                       # why a preparation is needed, in plain words (the first that applies is shown)
     "missing": "there is no saved estimate method for this kind of recording yet",
     "threshold": "it was made with another peak threshold",
@@ -156,7 +158,7 @@ class Viewer:
             raise ViewerError(f"There is no manifest at \"{self.manifest}\". Make one with: python -m suctionpeaks "
                               "manifest draft --data FOLDER", 400)
         except ManifestError as e:
-            raise ViewerError("The manifest has problems, so nothing can be shown. " + " ".join(e.problems)
+            raise ViewerError("The manifest has problems, so nothing can be shown. " + sentences(e.problems)
                               + " Correct the manifest and reload the page.", 400)
 
     def _folder_rows(self) -> pd.DataFrame:
@@ -646,10 +648,16 @@ class Viewer:
         word = "volume" if unit.lower() in VOLUME_UNITS else "amount"
         sentence = f"Estimated {word}: {fmt(x, unit)}"
         per_pass = (f"per suction pass: {', '.join(fmt(p) for p in per)} {unit}".rstrip() if len(per) > 1 else "")
-        known_line = ""
+        known_line, setup_line, loo_line = "", "", ""
         if out["known"] is not None:
             known, diff = f"{out['known']:g} {unit}".strip(), f"{x - out['known']:+.2f} {unit}".strip()
             known_line = f"Known amount: {known}; difference: {diff}"
+            if r.role == "calibrate" and r.id in cal.get("recordings", []):
+                setup_line = CALIBRATION_NOTE
+                loo = self._recording_loo(st["folder"], r.id)
+                if loo is not None:
+                    loo_line = (f"Estimated without this recording's sample in the method (leave one sample out): "
+                                f"{fmt(loo, unit)}; difference: {loo - out['known']:+.2f} {unit}".rstrip())
         name = group_name(*st["key"])
         from .run import group_folder_name
 
@@ -658,7 +666,7 @@ class Viewer:
                   if os.path.exists(os.path.join(st["folder"], "report.html")) else "")
         check_path = os.path.join(self.out, "check_report.txt")
         return {"state": "ready", "id": r.id, "sentence": sentence, "per_pass": per_pass, "known_line": known_line,
-                "estimate": x, "per_pass_values": per, "unit": unit, "known": out["known"],
+                "setup_line": setup_line, "loo_line": loo_line, "estimate": x, "per_pass_values": per, "unit": unit, "known": out["known"],
                 "more": {"group": name, "group_sentence": self._group_sentence(st["g"], st["folder"], cal, name),
                          "facts_confirmed": bool(out["confirmed"]), "warnings": list(out["warnings"]),
                          "split_note": split_note or "", "report": report,
@@ -667,6 +675,17 @@ class Viewer:
                          "The checks have not been run yet; press Update all results.",
                          "update": self.update_text(m),
                          "index": os.path.exists(os.path.join(self.out, "index.html"))}}
+
+    @staticmethod
+    def _recording_loo(folder: str, rid: str):
+        """The leave-one-sample-out estimate of one calibration recording (the mean over its passes), as written by run
+        in the group's estimates.csv; None when the table or the recording is missing."""
+        try:
+            res = pd.read_csv(os.path.join(folder, "estimates.csv"), dtype={"file": str})
+            values = res.loc[res["file"] == rid, "loo_n_clu"].dropna()
+        except Exception:                           # a missing or old table: no line rather than an error
+            return None
+        return float(values.mean()) if len(values) else None
 
     @staticmethod
     def _group_sentence(g: pd.DataFrame, folder: str, cal: dict, name: str) -> str:
@@ -751,7 +770,9 @@ class Viewer:
         not_reliable = bool(r["level_differs"] or r["setup_differs"])     # only the guards; not unconfirmed facts
         headline = (f"Predicted size: {fmt(x, unit)} (likely between {fmt(low)} and {fmt(high, unit)})"
                     + (" (not reliable)" if not_reliable else ""))
-        known_line, loo_line = "", ""
+        known_line, loo_line, setup_line = "", "", ""
+        if r["known"] is not None and r["sample"] in r["cal"].get("samples", []):
+            setup_line = CALIBRATION_NOTE
         if r["known"] is not None:
             known_line = f"Known amount: {r['known']:g} {unit}; difference: {x - r['known']:+.2f} {unit}".rstrip()
             if r.get("loo") is not None:
@@ -766,7 +787,7 @@ class Viewer:
                 "typical": r["typical"], "worst": r["worst"], "in_range": bool(r["in_range"]), "ids": r["ids"],
                 "known": r["known"], "loo": r.get("loo"), "headline": headline, "not_reliable": not_reliable,
                 "guard_sentence": guard_sentence(r), "unconfirmed_line": unconfirmed_line,
-                "known_line": known_line, "loo_line": loo_line,
+                "known_line": known_line, "loo_line": loo_line, "setup_line": setup_line,
                 "block": r["block"], "warnings": list(r["warnings"]), "confirmed": bool(r["confirmed"]),
                 "figure": figure, "figure_problem": figure_problem,
                 "text_file": self.results_url(VIEWER_FOLDER, stem + ".txt")}

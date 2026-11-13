@@ -1,0 +1,26 @@
+set,id,group,pass_no,alpha,variant,t0,t1,measure,param,value
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,middle,,default,11,76,unitarea,stat=median,46.53593107868686
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,middle,,default,11,76,unitarea,stat=mean,38.255816323244716
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,middle,,default,11,76,campbell,,22.51253740855587
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,middle,,default,11,76,chanratio,,0.24057897925376892
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,middle,,default,11,76,gain_xc,,0.24230694770812988
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,high,,default,91,151,unitarea,stat=median,16.15548197366384
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,high,,default,91,151,unitarea,stat=mean,13.029372064266125
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,high,,default,91,151,campbell,,18.365596006626337
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,high,,default,91,151,chanratio,,0.2466941475868225
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,high,,default,91,151,gain_xc,,0.2752237617969513
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,low,,default,158,212,unitarea,stat=median,12.073728130146629
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,low,,default,158,212,unitarea,stat=mean,9.01823224713655
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,low,,default,158,212,campbell,,13.30052067341994
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,low,,default,158,212,chanratio,,0.26755937933921814
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,low,,default,158,212,gain_xc,,0.24730484187602997
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,zero,,default,221,268,unitarea,stat=median,-26.88696080806999
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,zero,,default,221,268,unitarea,stat=mean,-21.640012278555584
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,zero,,default,221,268,campbell,,16.72015773156767
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,zero,,default,221,268,chanratio,,0.05237444117665291
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,zero,,default,221,268,gain_xc,,0.08970744907855988
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,water,,default,281,341,unitarea,stat=median,
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,water,,default,281,341,unitarea,stat=mean,
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,water,,default,281,341,campbell,,
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,water,,default,281,341,chanratio,,
+bigpieces,Big pieces [15-high] [15-middle] [15-low] [15-zero] [water],bigpieces,water,,default,281,341,gain_xc,,

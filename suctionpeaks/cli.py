@@ -51,7 +51,7 @@ def _check_results_folder(out_dir: str, stem: str, file: str):
             f'  results made from: "{old_path}"\n'
             f'  this recording:    "{real}"\n'
             f'Nothing was written. To keep both, run again with --out set to another folder, '
-            f'or move the old folder to archive/ first.')
+            f'or move the old folder out of the way first.')
 
 
 class AnalysisStopped(Exception):

@@ -1,0 +1,3 @@
+Largest separation by a setup quantity: adc1/adc2 height ratio (cluster heads, T85) (d = 7.21, AUC = 1.00).
+Largest separation by a size measure: program clusters, T20 (d = 0.49); smallest: program clusters, T85 (d = 0.09).
+The setup quantity separates the tumour recordings from the phantoms more than every size measure does, so part of the gap may come from the setup and not from the material.

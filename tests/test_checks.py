@@ -301,3 +301,38 @@ class MainTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SuctionOrderTest(unittest.TestCase):
+    """Check i: first suction against re-suction, information only."""
+
+    @staticmethod
+    def with_order(m, orders):
+        m = m.copy()
+        m["suction_order"] = orders
+        return m
+
+    def test_one_info_line_when_both_kinds_exist(self):
+        m = self.with_order(table(row("a", amount=1, unit="g"), row("b", amount=2, unit="g"),
+                                  row("c", amount=1, unit="g")), ["first", "first", "re-suction"])
+        lines = C.check_suction_order(m, {"a": peaks(1, 10), "b": peaks(1, 30), "c": peaks(1, 12)})
+        self.assertEqual([(x.status, x.check) for x in lines], [("INFO", "i suction")])
+        self.assertEqual(lines[0].text, "phantom/high: mean clusters per pass per g: first suction 12.5 "
+                                        "(2 recordings), re-suction 12.0 (1 recordings); information only")
+
+    def test_nothing_when_only_one_kind_or_no_column(self):
+        m = table(row("a", amount=1), row("b", amount=2))
+        pk = {"a": peaks(1, 10), "b": peaks(1, 20)}
+        self.assertEqual(C.check_suction_order(m, pk), [])                       # no column
+        self.assertEqual(C.check_suction_order(self.with_order(m, ["first", "first"]), pk), [])
+        self.assertEqual(C.check_suction_order(self.with_order(m, ["re-suction", ""]), pk), [])
+
+    def test_rows_to_estimate_are_left_out(self):
+        m = self.with_order(table(row("a", amount=1), row("b")), ["first", "re-suction"])
+        self.assertEqual(C.check_suction_order(m, {"a": peaks(1, 10), "b": peaks(1, 20)}), [])
+
+    def test_it_is_part_of_the_run_checks_and_never_a_warning(self):
+        m = self.with_order(table(row("a", amount=1), row("b", amount=1)), ["first", "re-suction"])
+        with mock.patch.object(C, "load_peaks", return_value=({"a": peaks(1, 10), "b": peaks(1, 40)}, {})):
+            lines = C.run_checks(m, "results", 85)
+        self.assertEqual([x.status for x in lines if x.check == "i suction"], ["INFO"])

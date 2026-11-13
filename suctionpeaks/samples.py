@@ -279,7 +279,11 @@ def run_predict(a) -> int:
     """--predict PEAKS_CSV [--predict ...] --material NAME: estimate with a saved material calibration."""
     cal_path = a.calibration or os.path.join("results", f"volume_{a.material}", "samples_calibration.json")
     if not os.path.exists(cal_path):
-        print(f"No calibration for '{a.material}' at {cal_path}. Run 'python -m suctionpeaks.volume --samples TABLE' first.")
+        if not a.calibration:                       # the default file of the retired command
+            from .volume import RETIRED_SENTENCE
+            print(RETIRED_SENTENCE.format(path=cal_path))
+        else:
+            print(f"No calibration for '{a.material}' at {cal_path}. Run 'python -m suctionpeaks.volume --samples TABLE' first.")
         return 2
     with open(cal_path) as f:
         cal = json.load(f)

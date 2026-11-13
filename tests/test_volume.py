@@ -169,3 +169,21 @@ class FitAndCommand(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RetiredCommand(unittest.TestCase):
+    """The old volume command is no longer in the README; without its saved calibration it points to run."""
+
+    def test_predict_without_a_saved_calibration_points_to_run(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "results", "volume")
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = V.main(["--out", out, "--predict", os.path.join(tmp, "new_peaks.csv")])
+            self.assertEqual(rc, 2)
+            self.assertFalse(os.path.exists(out))                    # no empty folder is made
+        cal = os.path.join(out, "volume_calibration.json")
+        self.assertEqual(buf.getvalue().strip(), f'There is no saved calibration at "{cal}"; use python -m '
+                                                 'suctionpeaks run, which calibrates and estimates from manifest.csv.')

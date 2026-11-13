@@ -23,6 +23,9 @@ The exit code is 0 when there is no FAIL.
                 range of the OTHER calibration recordings of its group (leave one out, widened by 25 percent); rows to
                 estimate against the range of all calibration recordings of their group. Groups with fewer than 3
                 calibration recordings are skipped. One INFO line per pair of groups with the same concentration.
+  i suction     only when the manifest has the optional suction_order column: one INFO line per group with the
+                mean clusters per pass per unit of amount for the first-suction and for the re-suction recordings with
+                a known amount, when both kinds exist (information only)
 
 Nothing here changes a number: it only reads tables and reuses volume.py, samples.py, setup_guard.py and
 detect.auto_gap.
@@ -409,12 +412,37 @@ def check_setup(m: pd.DataFrame, peaks: dict) -> list:
     return out
 
 
+# ------------------------------------------------------------------ i. suction order
+def check_suction_order(m: pd.DataFrame, peaks: dict, gap_ms: float = DEFAULT_GAP_MS) -> list:
+    """INFO only: first suction against re-suction, in clusters per pass per unit, per calibration group."""
+    if "suction_order" not in m.columns:
+        return []
+    out = []
+    cal = m[(m["role"] == "calibrate") & m["id"].isin(list(peaks)) & (m["suction_order"] != "")]
+    for (material, conc), g in cal.groupby(["material", "concentration"], sort=False):
+        vals = {"first": [], "re-suction": []}
+        for _, r in g.iterrows():
+            amount = float(r["amount"])
+            if amount <= 0 or r["suction_order"] not in vals:
+                continue
+            v = peaks[r["id"]]
+            n_clu = pass_features(v, gap_ms)["n_clu"] if len(v) else 0
+            vals[r["suction_order"]].append(n_clu / int(r["passes"]) / amount)
+        if vals["first"] and vals["re-suction"]:
+            unit = next((u for u in g["unit"] if u), "unit")
+            a, b = (float(np.mean(vals[k])) for k in ("first", "re-suction"))
+            out.append(Line("INFO", "i suction", f"{group_name(material, conc)}: mean clusters per pass per {unit}: "
+                            f"first suction {a:.1f} ({len(vals['first'])} recordings), re-suction {b:.1f} "
+                            f"({len(vals['re-suction'])} recordings); information only"))
+    return out
+
+
 # ------------------------------------------------------------------ run
 def run_checks(m: pd.DataFrame, results_dir: str, threshold: float, gap_ms: float = DEFAULT_GAP_MS) -> list:
     peaks, unreadable = load_peaks(m, results_dir, threshold)
     return (check_tables(m, peaks, results_dir, threshold, unreadable) + check_passes(m, peaks)
             + check_replicates(m, peaks, gap_ms) + check_level(m, peaks) + check_fit(m, peaks, gap_ms)
-            + check_sources(m) + check_duplicates(m) + check_setup(m, peaks))
+            + check_sources(m) + check_duplicates(m) + check_setup(m, peaks) + check_suction_order(m, peaks, gap_ms))
 
 
 def format_line(x: Line) -> str:

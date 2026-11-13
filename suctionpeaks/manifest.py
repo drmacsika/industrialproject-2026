@@ -4,7 +4,7 @@ File names and endings are not a source of facts. The facts (material, concentra
 which recordings belong to one physical sample, and where the facts come from) are written in manifest.csv at the
 project root, one row per recording:
 
-    id,path,material,concentration,amount,unit,passes,sample,source,notes
+    id,path,material,concentration,amount,unit,passes,sample,source,notes[,suction_order]
 
   id             short unique name; blank = the file name without its ending (the name of the results folder)
   path           relative to the project root; any file name or ending
@@ -16,6 +16,8 @@ project root, one row per recording:
   sample         ties together the recordings of one physical sample (blank = id)
   source         where the facts come from, for example "instructor table" or "file name (unconfirmed)"
   notes          free text
+  suction_order  optional column: blank, first or re-suction (is this file the first suction of its sample or a
+                 later one). Information only; a manifest without this column is valid.
 
 Calibration groups are (material, concentration). Rows with an amount calibrate; rows without one are estimated,
 except material "reference". Row numbers in the messages are the line numbers of the file (the header is row 1).
@@ -24,7 +26,8 @@ Commands:
     python -m suctionpeaks.manifest draft --data data --data tumour_data
     python -m suctionpeaks.manifest validate [--manifest manifest.csv]
     python -m suctionpeaks.manifest add PATH [PATH ...] --material M [--concentration C] [--amount A --unit U]
-        [--passes N] [--sample S] [--source TEXT] [--notes TEXT] [--id ID] [--manifest manifest.csv]
+        [--passes N] [--sample S] [--source TEXT] [--notes TEXT] [--id ID] [--suction-order first|re-suction]
+        [--manifest manifest.csv]
 
 "add" appends one row per file and never changes the rows that are there (they stay byte for byte).
 """
@@ -47,6 +50,9 @@ from .sniff import sniff_recording, strip_ending
 from .volume import parse_name
 
 COLUMNS = ["id", "path", "material", "concentration", "amount", "unit", "passes", "sample", "source", "notes"]
+OPTIONAL_COLUMNS = ["suction_order"]                  # may be missing; read as blank
+SUCTION_ORDERS = ("first", "re-suction")
+DRAFT_COLUMNS = COLUMNS[:7] + ["suction_order"] + COLUMNS[7:]   # a new draft has the optional column after passes
 REFERENCE = "reference"
 UNCONFIRMED = "file name (unconfirmed)"
 NO_SOURCE = "none"
@@ -75,6 +81,11 @@ def group_name(material: str, concentration: str) -> str:
     return f"{material}/{concentration}" if concentration else material
 
 
+def sentences(problems) -> str:
+    """The problems as plain sentences: each ends with a full stop, joined with spaces."""
+    return " ".join(p.rstrip() + ("" if p.rstrip().endswith((".", "!", "?")) else ".") for p in problems)
+
+
 def _amount_text(x) -> str:
     return "blank" if x is None or (isinstance(x, float) and math.isnan(x)) else f"{x:g}"
 
@@ -98,7 +109,7 @@ def read_manifest(path: str = "manifest.csv", cache_dir: str | None = None) -> p
         for rec in reader:
             if not any((v or "").strip() for k, v in rec.items() if k is not None):
                 continue                                           # blank line
-            raw.append((reader.line_num, {c: (rec.get(c) or "").strip() for c in COLUMNS}))
+            raw.append((reader.line_num, {c: (rec.get(c) or "").strip() for c in COLUMNS + OPTIONAL_COLUMNS}))
 
     problems, rows = [], []
     for line, r in raw:
@@ -134,6 +145,10 @@ def read_manifest(path: str = "manifest.csv", cache_dir: str | None = None) -> p
             else:
                 if passes < 1:
                     problems.append(f"{where}: passes is {passes}; it must be 1 or more")
+        order = r["suction_order"].lower()
+        if order and order not in SUCTION_ORDERS:
+            problems.append(f"{where}: suction_order \"{r['suction_order']}\" must be blank, first or re-suction")
+        r["suction_order"] = order
         role = REFERENCE if r["material"].lower() == REFERENCE else ("estimate" if math.isnan(amount) else "calibrate")
         rows.append(dict(r, amount=amount, passes=passes, sample=r["sample"] or r["id"], row=line, full_path=full,
                          kind=kind, role=role))
@@ -165,22 +180,26 @@ def read_manifest(path: str = "manifest.csv", cache_dir: str | None = None) -> p
             problems.append(f"sample \"{sample}\" has different amounts ({detail})")
     if problems:
         raise ManifestError(path, problems)
-    cols = COLUMNS + ["row", "full_path", "kind", "role"]
+    cols = COLUMNS + OPTIONAL_COLUMNS + ["row", "full_path", "kind", "role"]
     return pd.DataFrame(rows, columns=cols)
 
 
 # ------------------------------------------------------------------ draft
 def name_facts(name: str):
-    """Facts read from a file name, ONLY to pre-fill a draft. None when the name gives no facts."""
+    """Facts read from a file name, ONLY to pre-fill a draft. None when the name gives no facts.
+
+    suction_order is filled only for names that match the tumour pattern (an ending _resuc means re-suction,
+    otherwise first); phantom names leave it blank. Every filled row has the source "file name (unconfirmed)"."""
     rid = strip_ending(name)
     info = parse_name(rid)
     if info is not None:
         return dict(material="phantom", concentration=info["conc"], amount=f"{info['volume']:g}", unit="ml",
-                    passes=str(info["passes"]), sample=rid, source=UNCONFIRMED)
+                    passes=str(info["passes"]), suction_order="", sample=rid, source=UNCONFIRMED)
     m = TUMOUR_NAME.match(rid)
     if m:
-        n, k, _ = m.groups()
+        n, k, resuc = m.groups()
         return dict(material="tumour", concentration="high", amount=n, unit="g", passes="1",
+                    suction_order="re-suction" if resuc else "first",
                     sample=f"{n}gr" + (f"_{k}" if k else ""), source=UNCONFIRMED)
     return None
 
@@ -206,7 +225,7 @@ def draft_manifest(data_dirs, root: str = ".") -> Draft:
         target = os.path.join(root, "manifest.draft.csv")
         if os.path.exists(target):
             raise FileExistsError("manifest.csv and manifest.draft.csv both exist; nothing was written. "
-                                  "Move manifest.draft.csv to archive/ first.")
+                                  "Move or rename manifest.draft.csv first.")
     d = Draft(written=target, rows=[])
     used = set()
     for folder in data_dirs:
@@ -235,12 +254,12 @@ def draft_manifest(data_dirs, root: str = ".") -> Draft:
                 d.notes.append(f"\"{rel}\": the id \"{base}\" is taken, so this row has the id \"{rid}\"")
             used.add(rid.lower())
             facts = name_facts(name) or dict(material=REFERENCE, concentration="", amount="", unit="", passes="1",
-                                            sample=rid, source=NO_SOURCE)
+                                            suction_order="", sample=rid, source=NO_SOURCE)
             if facts["sample"] == base:
                 facts["sample"] = rid
             d.rows.append(dict(id=rid, path=rel, notes="", **facts))
     with open(target, "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
+        w = csv.DictWriter(f, fieldnames=DRAFT_COLUMNS, lineterminator="\n")
         w.writeheader()
         w.writerows(d.rows)
     return d
@@ -276,11 +295,12 @@ def file_style(data: bytes):
 
 def add_rows(manifest_path: str, paths, material: str, concentration: str = "", amount: str = "", unit: str = "",
              passes: str = "", sample: str = "", source: str = "", notes: str = "", rid: str = "",
-             cache_dir: str | None = None) -> pd.DataFrame:
+             cache_dir: str | None = None, suction_order: str = "") -> pd.DataFrame:
     """Append one row per file to the manifest; the existing rows are not changed (they stay byte for byte).
 
     Refuses (ManifestError, file untouched) a file that does not exist or is not a recording, an id that is used
-    already (upper and lower case count as the same), --id with several files, and an amount without a unit. After
+    already (upper and lower case count as the same), --id with several files, an amount without a unit, and a
+    suction order that is not first or re-suction or that the manifest has no column for. After
     writing, the whole manifest is checked; if that fails, the original file is put back and ManifestError is raised.
     Returns the added rows as read back by read_manifest."""
     root = os.path.dirname(os.path.abspath(manifest_path))
@@ -291,6 +311,8 @@ def add_rows(manifest_path: str, paths, material: str, concentration: str = "", 
     problems = []
     material, concentration, unit = material.strip(), concentration.strip(), unit.strip()
     amount, passes, sample, rid = amount.strip(), passes.strip(), sample.strip(), rid.strip()
+    suction_order = suction_order.strip().lower()
+    header = next(csv.reader(io.StringIO(original.decode("utf-8-sig"))))
     if not material:
         problems.append("--material is empty")
     if rid and len(paths) > 1:
@@ -309,6 +331,13 @@ def add_rows(manifest_path: str, paths, material: str, concentration: str = "", 
                 problems.append(f"--passes is {passes}; it must be 1 or more")
         except ValueError:
             problems.append(f"--passes \"{passes}\" is not a whole number")
+    if suction_order:
+        if suction_order not in SUCTION_ORDERS:
+            problems.append(f"--suction-order \"{suction_order}\" must be first or re-suction")
+        elif "suction_order" not in [(h or "").strip().lower() for h in header]:
+            problems.append("--suction-order needs a suction_order column in the manifest, and this manifest has none "
+                            "(adding it would change the existing rows). Add the column to the header line by hand, "
+                            "or leave out --suction-order")
     used = {i.lower() for i in existing["id"]}
     rows = []
     for p in paths:
@@ -325,13 +354,12 @@ def add_rows(manifest_path: str, paths, material: str, concentration: str = "", 
                             "the same). Give another one with --id")
         used.add(new_id.lower())
         rows.append(dict(id=new_id, path=rel, material=material, concentration=concentration, amount=amount, unit=unit,
-                         passes=passes or "1", sample=sample or new_id, source=source.strip() or ADDED_SOURCE,
+                         passes=passes or "1", suction_order=suction_order, sample=sample or new_id, source=source.strip() or ADDED_SOURCE,
                          notes=notes.strip()))
     if problems:
         raise ManifestError(manifest_path, problems)
 
     ending, quoting = file_style(original)
-    header = next(csv.reader(io.StringIO(original.decode("utf-8-sig"))))
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator=ending, quoting=quoting)
     for r in rows:
@@ -381,7 +409,7 @@ def _print_valid(m: pd.DataFrame, path: str) -> None:
 def _add(a) -> int:
     try:
         added = add_rows(a.manifest, a.paths, a.material, a.concentration, a.amount, a.unit, a.passes, a.sample,
-                         a.source, a.notes, a.rid)
+                         a.source, a.notes, a.rid, suction_order=a.suction_order)
     except FileNotFoundError:
         print(f"No manifest at \"{a.manifest}\". Make one with: python -m suctionpeaks manifest draft --data FOLDER")
         return 2
@@ -393,7 +421,8 @@ def _add(a) -> int:
     for r in added.itertuples():
         amount = "blank (to estimate)" if math.isnan(r.amount) else f"{r.amount:g} {r.unit}".rstrip()
         print(f"  row {r.row}: id \"{r.id}\", path \"{r.path}\", {group_name(r.material, r.concentration)}, "
-              f"amount {amount}, passes {r.passes}, sample \"{r.sample}\", source \"{r.source}\"")
+              f"amount {amount}, passes {r.passes}, sample \"{r.sample}\", source \"{r.source}\""
+              + (f", suction order {r.suction_order}" if r.suction_order else ""))
     print("Check the facts (above all the source) in the manifest. Next: python -m suctionpeaks run")
     return 0
 
@@ -417,6 +446,8 @@ def main(argv=None) -> int:
     ad.add_argument("--sample", default="", help="the physical sample of all these files (default: each file's id)")
     ad.add_argument("--source", default="", help=f"where the facts come from (default \"{ADDED_SOURCE}\")")
     ad.add_argument("--notes", default="", help="free text")
+    ad.add_argument("--suction-order", default="", help="first or re-suction (only for a manifest with a "
+                                                        "suction_order column; information only)")
     ad.add_argument("--id", default="", dest="rid", help="the id (one file only; default: the file name without ending)")
     ad.add_argument("--manifest", default="manifest.csv")
     a = ap.parse_args(argv)

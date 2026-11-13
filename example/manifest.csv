@@ -1,0 +1,6 @@
+id,path,material,concentration,amount,unit,passes,suction_order,sample,source,notes
+phantom_1ml,data/phantom_1ml.csv,phantom,high,1,ml,1,,phantom_1ml,made up for the example,
+phantom_2ml_3passes,data/phantom_2ml_3passes.csv,phantom,high,2,ml,3,,phantom_2ml_3passes,made up for the example,three suction passes in one file
+phantom_3ml,data/phantom_3ml,phantom,high,3,ml,1,,phantom_3ml,made up for the example,the file has no ending; the program reads it by its content
+phantom_4ml,data/phantom_4ml.csv,phantom,high,4,ml,1,,phantom_4ml,made up for the example,
+sample_to_predict,data/sample_to_predict.csv,phantom,high,,ml,1,,sample_to_predict,made up for the example,amount left blank so the program predicts it; the made-up truth is 2.5 ml

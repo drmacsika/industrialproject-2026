@@ -1,0 +1,79 @@
+{
+  "h_art": 50.974500274658205,
+  "d_art": 8.07,
+  "c_copy_wide": 0.6149291320267618,
+  "d_single": 2.0291875000000004,
+  "r1_single": 0.11978587432488078,
+  "r5_merge": 0.4456503021930075,
+  "n_train": 3,
+  "wide_factor": 3.0,
+  "how": {
+    "h_art": "97.5 percentile of the heights of the flow artefacts (threshold-20 cluster heads in the Big pieces water and zero windows, n=64)",
+    "d_art": "Youden threshold on the event duration (ms): flow artefacts (shorter) against isolated phantom-high pulses (n=4654); J = 0.811",
+    "c_copy_wide": "Youden threshold between corr_best (adc1 at the event) and corr_null (adc1 taken 1 to 3 s away, same delays searched) of the wide phantom events (n=1235); J = 0.647. Used only for wide events (stuck or not): in dense phantom flow a random adc1 stretch often correlates with a narrow pulse, so the copy test has little power for narrow events",
+    "d_single": "97.5 percentile of duration / |own lag| of the isolated phantom-high pulses",
+    "own lag": "each event's own adc1 delay: the shift (same sign as the pass lag, from 0.5 x |pass lag| to max(2 x |pass lag|, 2 x duration), at most 250 ms) with the largest adc2/adc1 correlation (corr_best)",
+    "fits": "residuals res1..res5 use the template at normal speed or stretched by |own lag| / |pass lag| (the better of the two)",
+    "r1_single": "Youden threshold on the one-template residual: isolated phantom-high pulses (lower) against the synthetic merges; J = 0.418",
+    "r5_merge": "97.5 percentile of the five-template residual of the synthetic merges (n=1200, 2 to 5 real isolated pulses)",
+    "n_train": "fixed by definition: a slow bump has no or few (at most 2) sub-maxima",
+    "wide_factor": "fixed by the task: wide = duration > 3 x |lag| of the pass; also the 'long' of stuck pieces"
+  },
+  "order": [
+    "no template fit -> unclear",
+    "height <= h_art and duration <= d_art -> artefact",
+    "no finite corr_best or own lag -> unclear",
+    "wide and corr_best < c_copy_wide (no lagged adc1 copy) -> stuck",
+    "n_sub == 1 and res1 <= r1_single and duration/|own lag| <= d_single -> single (single and wide = a slow single piece)",
+    "res5 <= r5_merge -> merged",
+    "not wide -> unclear",
+    "n_sub >= n_train -> dense_train, else -> slow_bump"
+  ],
+  "reference_check": {
+    "bigpieces_check": {
+      "merged": 0.3111,
+      "single": 0.0889,
+      "unclear": 0.6
+    },
+    "ref_artefact": {
+      "artefact": 0.9062,
+      "merged": 0.0625,
+      "single": 0.0156,
+      "unclear": 0.0156
+    },
+    "ref_merged": {
+      "artefact": 0.0008,
+      "merged": 0.7842,
+      "single": 0.19,
+      "unclear": 0.025
+    },
+    "ref_single": {
+      "artefact": 0.0052,
+      "merged": 0.3045,
+      "single": 0.6261,
+      "stuck": 0.0067,
+      "unclear": 0.0576
+    }
+  },
+  "reference_counts": {
+    "ref_single": 4654,
+    "ref_merged": 1200,
+    "ref_artefact": 64,
+    "bigpieces_check": 45
+  },
+  "template": {
+    "n_pulses": 4654,
+    "fwhm_ms": 18.32,
+    "half_ms": 150.0,
+    "trim": 0.02
+  },
+  "bigpieces_lag_ms": {
+    "middle": 4.0,
+    "high": 6.2,
+    "low": 5.4,
+    "zero": 0.8,
+    "water": 3.8
+  },
+  "seed": 20261112,
+  "written": "2026-11-12 02:42:28"
+}

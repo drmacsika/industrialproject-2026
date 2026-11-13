@@ -102,7 +102,7 @@ class CommandTests(unittest.TestCase):
         self.assertIn(os.path.realpath(self.p("one", "rec.csv")), err)
         self.assertIn(os.path.realpath(self.p("two", "rec.csv")), err)
         self.assertIn("--out", err)
-        self.assertIn("archive/", err)
+        self.assertIn("or move the old folder out of the way first.", err)
         self.assertEqual({f: self.read(os.path.join(folder, f)) for f in os.listdir(folder)}, before)
         self.assertEqual([f for f in os.listdir(self.cache) if f.endswith(".i16")], ["rec.i16"])  # stopped before converting
 

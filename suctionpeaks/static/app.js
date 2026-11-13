@@ -497,7 +497,7 @@
       { type: "scatter", mode: "lines", x: d.signal.t.slice(0, n), y: d.signal.y.slice(0, n), name: "adc" + ch,
         line: { width: 1, color: COLORS[ch] }, hoverinfo: "skip" },
       markerTrace(d.detections, "detections", { size: 5, color: "#1b2a4a", opacity: 0.7 }, "detection"),
-      markerTrace(d.heads, "peaks (one per cluster)", { size: 12, color: "#c0392b", symbol: "triangle-down",
+      markerTrace(d.heads, "peak groups (one marker per group)", { size: 12, color: "#c0392b", symbol: "triangle-down",
         line: { width: 1, color: "#fff" } }, "peak"),
       markerTrace(d.in_plateau, "inside a plateau (not counted)", { size: 7, color: "#8a8f98", symbol: "x" }, "inside a plateau")
     ];
@@ -651,6 +651,8 @@
     q("volume", ".main .answer").textContent = d.sentence;
     text(q("volume", ".main .per-pass"), d.per_pass);
     text(q("volume", ".main .known"), d.known_line);
+    text(q("volume", ".main .setup-line"), d.setup_line);
+    text(q("volume", ".more .loo-line"), d.loo_line);
     q("volume", ".group-sentence").textContent = m.group_sentence || "There is no sentence about this kind of recording yet.";
     var w = q("volume", ".more .warnings");
     w.innerHTML = (m.warnings || []).map(esc).join("<br>"); show(w, (m.warnings || []).length > 0);
@@ -684,6 +686,7 @@
     var h = q("size", ".main .answer");
     h.textContent = d.headline;
     h.classList.toggle("unreliable", !!d.not_reliable);
+    text(q("size", ".main .setup-line"), d.setup_line);
     text(q("size", ".main .unconfirmed"), d.unconfirmed_line);
     text(q("size", ".main .guard"), d.guard_sentence);
     text(q("size", ".known-line"), d.known_line);

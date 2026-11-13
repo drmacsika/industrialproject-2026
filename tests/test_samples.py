@@ -164,3 +164,24 @@ class FigureLabels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RetiredCommand(unittest.TestCase):
+    def test_predict_without_the_default_calibration_points_to_run(self):
+        import contextlib
+        import io
+        here = os.getcwd()
+        with tempfile.TemporaryDirectory() as tmp:
+            os.chdir(tmp)                                            # the default path is relative: use an empty folder
+            try:
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf):
+                    rc = V.main(["--predict", "x_peaks.csv", "--material", "tumour"])
+                made = os.listdir(tmp)
+            finally:
+                os.chdir(here)
+        self.assertEqual(rc, 2)
+        self.assertEqual(made, [])
+        cal = os.path.join("results", "volume_tumour", "samples_calibration.json")
+        self.assertEqual(buf.getvalue().strip(), f'There is no saved calibration at "{cal}"; use python -m '
+                                                 'suctionpeaks run, which calibrates and estimates from manifest.csv.')

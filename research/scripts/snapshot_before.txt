@@ -1,0 +1,117 @@
+data/.DS_Store	6148	1793318213619276035
+data/1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction).csv	7594201725	1760963670000000000
+data/1.csv	198409245	1789717640000000000
+data/2. suction_HIGH_CONC_4ml_(and_2_times_resuction).csv	360438317	1760962740000000000
+data/3. suction_HIGH_CONC_2ml_(and_2_times_resuction.csv	277938124	1760962876000000000
+data/4. suction_HIGH_CONC_1ml_(and_2_times_resuction).csv	191561150	1760963008000000000
+data/5. suction_HIGH_CONC_1ml_and_no_resuction.csv	31685691	1760963124000000000
+data/6. suction_MIDDLE_CONC_3ml_(and_no_resuction).csv	57883756	1760963304000000000
+data/7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).csv	132578893	1760963348000000000
+data/8. suction_MIDDLE_CONC_1ml_(and_no_resuction).csv	31024496	1760963386000000000
+data/9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).csv	32407124	1760963422000000000
+data/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].csv	151420797	1789722542000000000
+data/GOOD DATA 2high middle low zero (big pieces).csv	198409245	1789717640000000000
+tumour_data/.DS_Store	8196	1794353929469959417
+tumour_data/high_1gr_1	79235990	1789725106000000000
+tumour_data/high_1gr_1.csv	10	1794323380810960611
+tumour_data/high_1gr_1_resuc	49777927	1789725292000000000
+tumour_data/high_1gr_1_resuc.csv	16	1794323380817987503
+tumour_data/high_1gr_2	54169381	1789725514000000000
+tumour_data/high_1gr_2.csv	10	1794323380825129437
+tumour_data/high_1gr_2_resuc	51676053	1789725686000000000
+tumour_data/high_1gr_2_resuc.csv	16	1794323380831926827
+tumour_data/high_1gr_3	50366401	1789725886000000000
+tumour_data/high_1gr_3.csv	10	1794323380841126321
+tumour_data/high_1gr_3_resuc	49222713	1789726046000000000
+tumour_data/high_1gr_3_resuc.csv	16	1794323380847790251
+tumour_data/high_2gr	81640797	1789726418000000000
+tumour_data/high_2gr.csv	8	1794323380854674559
+tumour_data/high_2gr_resuc	77077889	1789726636000000000
+tumour_data/high_2gr_resuc.csv	14	1794323380862382789
+tumour_data/high_3gr	110103391	1789726980000000000
+tumour_data/high_3gr.csv	8	1794323380869972353
+tumour_data/high_3gr_resuc	77112461	1789727194000000000
+tumour_data/high_3gr_resuc.csv	14	1794323380878227588
+cache/1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction).blocks.npy	4049672	1794264989028620055
+cache/1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction).i16	3374611968	1794264988931586767
+cache/1. LONG_suction_HIGH_CONC_4ml_(and_3_times_resuction).meta.json	407	1794404643899206257
+cache/2. suction_HIGH_CONC_4ml_(and_2_times_resuction).blocks.npy	191960	1794264760140649780
+cache/2. suction_HIGH_CONC_4ml_(and_2_times_resuction).i16	159841792	1794264760045214974
+cache/2. suction_HIGH_CONC_4ml_(and_2_times_resuction).meta.json	401	1794404672244458887
+cache/3. suction_HIGH_CONC_2ml_(and_2_times_resuction.blocks.npy	148136	1794264772336310308
+cache/3. suction_HIGH_CONC_2ml_(and_2_times_resuction.i16	123323904	1794264772265066355
+cache/3. suction_HIGH_CONC_2ml_(and_2_times_resuction.meta.json	400	1794404675120130452
+cache/4. suction_HIGH_CONC_1ml_(and_2_times_resuction).blocks.npy	102224	1794264783067165181
+cache/4. suction_HIGH_CONC_1ml_(and_2_times_resuction).i16	85065728	1794264783036210731
+cache/4. suction_HIGH_CONC_1ml_(and_2_times_resuction).meta.json	400	1794404677670468052
+cache/5. suction_HIGH_CONC_1ml_and_no_resuction.blocks.npy	17000	1794264790864568477
+cache/5. suction_HIGH_CONC_1ml_and_no_resuction.i16	14056448	1794264790776973327
+cache/5. suction_HIGH_CONC_1ml_and_no_resuction.meta.json	392	1794404679732945722
+cache/6. suction_MIDDLE_CONC_3ml_(and_no_resuction).blocks.npy	30992	1794264796976505947
+cache/6. suction_MIDDLE_CONC_3ml_(and_no_resuction).i16	25712640	1794264796915579476
+cache/6. suction_MIDDLE_CONC_3ml_(and_no_resuction).meta.json	397	1794404681279111489
+cache/7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).blocks.npy	70832	1794264804836982620
+cache/7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).i16	58917888	1794264804768737418
+cache/7. suction_MIDDLE_CONC_2ml_(and_1_times_resuction).meta.json	403	1794404682954766349
+cache/8. suction_MIDDLE_CONC_1ml_(and_no_resuction).blocks.npy	16664	1794264812225346919
+cache/8. suction_MIDDLE_CONC_1ml_(and_no_resuction).i16	13778944	1794264812137619143
+cache/8. suction_MIDDLE_CONC_1ml_(and_no_resuction).meta.json	396	1794404684794528446
+cache/9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).blocks.npy	17432	1794264818456913965
+cache/9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).i16	14403072	1794264818367273035
+cache/9. suction_MIDDLE_CONC_1ml_(and_no_resuction (2)).meta.json	401	1794404686305668549
+cache/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].blocks.npy	80888	1793357398277043191
+cache/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].i16	67294208	1793357398255440116
+cache/Big pieces [15-high] [15-middle] [15-low] [15-zero] [water].meta.json	411	1794404687819408249
+cache/GOOD DATA 2high middle low zero (big pieces).blocks.npy	105848	1793357261867186565
+cache/GOOD DATA 2high middle low zero (big pieces).i16	88097280	1793357261813706592
+cache/GOOD DATA 2high middle low zero (big pieces).meta.json	108	1793357261868619326
+cache/high_1gr_1.blocks.npy	42392	1794323382673870976
+cache/high_1gr_1.i16	35202560	1794323382653141761
+cache/high_1gr_1.meta.json	364	1794404689733630667
+cache/high_1gr_1_resuc.blocks.npy	26672	1794323384674882492
+cache/high_1gr_1_resuc.i16	22118912	1794323384634920659
+cache/high_1gr_1_resuc.meta.json	371	1794404691405610176
+cache/high_1gr_2.blocks.npy	28976	1794323386492676772
+cache/high_1gr_2.i16	24039424	1794323386440732381
+cache/high_1gr_2.meta.json	365	1794404693020775883
+cache/high_1gr_2_resuc.blocks.npy	27680	1794323388382960574
+cache/high_1gr_2_resuc.i16	22956544	1794323388337814031
+cache/high_1gr_2_resuc.meta.json	370	1794404694677871194
+cache/high_1gr_3.blocks.npy	26840	1794323390208958714
+cache/high_1gr_3.i16	22241280	1794323390168647253
+cache/high_1gr_3.meta.json	364	1794404696304198112
+cache/high_1gr_3_resuc.blocks.npy	26312	1794323392159426809
+cache/high_1gr_3_resuc.i16	21813760	1794323392057205832
+cache/high_1gr_3_resuc.meta.json	370	1794404697780513552
+cache/high_2gr.blocks.npy	43616	1794323394330185449
+cache/high_2gr.i16	36234752	1794323394303369975
+cache/high_2gr.meta.json	362	1794404699409287695
+cache/high_2gr_resuc.blocks.npy	41216	1794323396711935598
+cache/high_2gr_resuc.i16	34231296	1794323396697222183
+cache/high_2gr_resuc.meta.json	368	1794404701224260528
+cache/high_3gr.blocks.npy	58688	1794323398978787997
+cache/high_3gr.i16	48793088	1794323398971389144
+cache/high_3gr.meta.json	364	1794404702868103751
+cache/high_3gr_resuc.blocks.npy	41216	1794323401210862189
+cache/high_3gr_resuc.i16	34222592	1794323401196295735
+cache/high_3gr_resuc.meta.json	369	1794404704913007062
+# git status --porcelain
+ M .gitignore
+ M README.md
+ D "Screenshot 2026-10-30 at 05.29.40.png"
+ D apply_patch.py
+ D fix_old_test.py
+ D results_file1_log.txt
+ D results_known_log.txt
+ M suctionpeaks/checks.py
+ M suctionpeaks/run.py
+ M suctionpeaks/samples.py
+ M suctionpeaks/summary.py
+ M tests/test_checks.py
+ M tests/test_run.py
+ M tests/test_samples.py
+ M tests/test_summary.py
+ M tools/golden_check.py
+?? suctionpeaks/index_page.py
+?? tests/test_archive.py
+?? tests/test_index_page.py

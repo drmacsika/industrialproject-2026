@@ -376,6 +376,11 @@ def _print_predictions(a, cal) -> None:
                   "plain-language result.)")
 
 
+# This older command is no longer described in the README; python -m suctionpeaks run replaces it.
+RETIRED_SENTENCE = ('There is no saved calibration at "{path}"; use python -m suctionpeaks run, which calibrates and '
+                    'estimates from manifest.csv.')
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m suctionpeaks.volume",
                                  description="Volume estimate from the peak tables of known-volume recordings.")
@@ -406,8 +411,11 @@ def main(argv=None) -> int:
         from .samples import run_predict
         return run_predict(a)
 
-    os.makedirs(a.out, exist_ok=True)
     cal_path = a.calibration or os.path.join(a.out, "volume_calibration.json")
+    if a.predict and not a.calibration and not a.results_dir and not os.path.exists(cal_path):
+        print(RETIRED_SENTENCE.format(path=cal_path))
+        return 2
+    os.makedirs(a.out, exist_ok=True)
 
     if a.predict and not a.results_dir and os.path.exists(cal_path):
         with open(cal_path) as f:

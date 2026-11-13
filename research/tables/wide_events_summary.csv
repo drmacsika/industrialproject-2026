@@ -1,0 +1,41 @@
+group,quantity,value,unit,n,definition
+phantom_high,wide heads,728.0,heads,4333,threshold-85 cluster heads whose event lasts more than 3 x |pass lag|
+phantom_high,wide heads: median |own delay|,50.0,ms,728,"median of |own_lag_ms|, the delay of each event's own adc1 copy"
+phantom_high,wide heads: median duration / own delay,1.05,ratio,728,median of dur_ms / |own_lag_ms|
+phantom_high,wide heads: median correlation at pass lag,0.06,correlation,728,median correlation of adc2 with adc1 shifted by the pass lag
+phantom_high,wide heads: median height,329.0,counts,728,median head height above the baseline (the text says: hundreds of counts)
+phantom_high,heads of 150 ms or longer,62.0,heads,4333,heads whose event lasts at least 150 ms
+phantom_high,heads of 150 ms or longer: share,1.4,percent,4333,share of all heads
+phantom_high,heads of 150 ms or longer: stuck,13.0,heads,62,"of these, the ones with no lagged adc1 copy (class stuck)"
+phantom_high,extra20 heads,1083.0,heads,1083,threshold-20 cluster heads more than 50 ms from every valid threshold-85 detection
+phantom_high,extra20: at most 51 counts high,75.0,percent,1083,share of extra heads with a height of at most 51 counts
+phantom_high,extra20: flow artefact,19.0,percent,1083,share classed as flow artefact
+phantom_high,extra20: piece shape,72.0,percent,1083,share classed as single or merged
+phantom_high,extra20: stuck,4.0,percent,1083,share classed as stuck
+phantom_middle,wide heads,140.0,heads,334,threshold-85 cluster heads whose event lasts more than 3 x |pass lag|
+phantom_middle,wide heads: median |own delay|,42.0,ms,140,"median of |own_lag_ms|, the delay of each event's own adc1 copy"
+phantom_middle,wide heads: median duration / own delay,1.14,ratio,140,median of dur_ms / |own_lag_ms|
+phantom_middle,wide heads: median correlation at pass lag,0.14,correlation,140,median correlation of adc2 with adc1 shifted by the pass lag
+phantom_middle,wide heads: median height,159.0,counts,140,median head height above the baseline (the text says: hundreds of counts)
+phantom_middle,heads of 150 ms or longer,16.0,heads,334,heads whose event lasts at least 150 ms
+phantom_middle,heads of 150 ms or longer: share,4.8,percent,334,share of all heads
+phantom_middle,heads of 150 ms or longer: stuck,4.0,heads,16,"of these, the ones with no lagged adc1 copy (class stuck)"
+phantom_middle,extra20 heads,356.0,heads,356,threshold-20 cluster heads more than 50 ms from every valid threshold-85 detection
+phantom_middle,extra20: at most 51 counts high,60.0,percent,356,share of extra heads with a height of at most 51 counts
+phantom_middle,extra20: flow artefact,21.0,percent,356,share classed as flow artefact
+phantom_middle,extra20: piece shape,67.0,percent,356,share classed as single or merged
+phantom_middle,extra20: stuck,7.0,percent,356,share classed as stuck
+tumour_high,wide heads,422.0,heads,1112,threshold-85 cluster heads whose event lasts more than 3 x |pass lag|
+tumour_high,wide heads: median |own delay|,61.0,ms,422,"median of |own_lag_ms|, the delay of each event's own adc1 copy"
+tumour_high,wide heads: median duration / own delay,0.89,ratio,422,median of dur_ms / |own_lag_ms|
+tumour_high,wide heads: median correlation at pass lag,-0.17,correlation,422,median correlation of adc2 with adc1 shifted by the pass lag
+tumour_high,wide heads: median height,221.0,counts,422,median head height above the baseline (the text says: hundreds of counts)
+tumour_high,heads of 150 ms or longer,63.0,heads,1112,heads whose event lasts at least 150 ms
+tumour_high,heads of 150 ms or longer: share,5.7,percent,1112,share of all heads
+tumour_high,heads of 150 ms or longer: stuck,35.0,heads,63,"of these, the ones with no lagged adc1 copy (class stuck)"
+tumour_high,extra20 heads,866.0,heads,866,threshold-20 cluster heads more than 50 ms from every valid threshold-85 detection
+tumour_high,extra20: at most 51 counts high,75.0,percent,866,share of extra heads with a height of at most 51 counts
+tumour_high,extra20: flow artefact,11.0,percent,866,share classed as flow artefact
+tumour_high,extra20: piece shape,80.0,percent,866,share classed as single or merged
+tumour_high,extra20: stuck,8.0,percent,866,share classed as stuck
+reference,isolated pulses: median duration / own delay,0.96,ratio,4654,isolated phantom-high pulses (normal-speed single pieces); the text says about 0.9 to 1.0

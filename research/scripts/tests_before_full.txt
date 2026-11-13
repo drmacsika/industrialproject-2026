@@ -1,0 +1,132 @@
+............................................................................................................................................s.......................................................................................s........................This command reads facts from file names. Prefer: python -m suctionpeaks run
+Note: no phantom calibration at /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmp8xym8lmh/none.json; the comparison with the phantom line is left out.
+
+=== tumour: 10 recordings, 5 samples, amounts 1, 2, 3 g ===
+       file sample  volume  pass_no  n_det  n_clu
+      tum_a      a     1.0        1    147     60
+tum_a_resuc      a     1.0        1    157     60
+      tum_b      b     1.0        1    151     60
+tum_b_resuc      b     1.0        1    159     60
+      tum_c      c     1.0        1    166     60
+tum_c_resuc      c     1.0        1    149     60
+      tum_d      d     2.0        1    314    120
+tum_d_resuc      d     2.0        1    311    120
+      tum_e      e     3.0        1    458    180
+tum_e_resuc      e     3.0        1    456    180
+
+Line through zero (g), and errors when a whole sample / a whole amount is left out:
+                         feature  k_per_unit  recordings  samples  amounts  loo_sample_rmse_per_recording  loo_sample_worst_per_recording  loo_sample_rmse_per_sample  loo_sample_worst_per_sample  loo_amount_rmse_per_recording  loo_amount_worst_per_recording
+              number of clusters       60.00          10        5        3                           0.00                            0.00                        0.00                         0.00                           0.00                            0.00
+          sum of cluster heights    11969.45          10        5        3                           0.01                            0.02                        0.01                         0.01                           0.01                            0.02
+sum of cluster heights / |delay|     2393.89          10        5        3                           0.01                            0.02                        0.01                         0.01                           0.01                            0.02
+
+Per sample (mean over its recordings; loo_* = tumour-only line without this sample, phantom_* = phantom line):
+sample  true  recordings  clusters  loo_n_clu  loo_sumh_clu  loo_h_over_delay
+     a   1.0           2      60.0        1.0          1.00              1.00
+     b   1.0           2      60.0        1.0          0.99              0.99
+     c   1.0           2      60.0        1.0          1.01              1.01
+     d   2.0           2     120.0        2.0          1.99              1.99
+     e   3.0           2     180.0        3.0          3.01              3.01
+
+In plain words: calibrated on 5 tumour samples. With each sample left out and then estimated, the estimate was typically off by 0.00 g (largest miss 0.00 g).
+Wrote samples_estimates.csv, samples_by_sample.csv, samples_summary.csv, samples_calibration.json and samples_estimate.png, report.html to /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmp8xym8lmh/out/
+
+======================================================================
+RESULT
+  Estimated tumour amount: 2.0 g
+  Likely between 2.0 and 2.0 g (typical error of this method: 0.00 g; largest error in our tests: 0.00 g).
+  Based on 2 recordings: new_1 (120 peak clusters), new_1_resuc (120 peak clusters).
+  Inside the range we calibrated (1 to 3 g): yes.
+  Cross-check with the other ways of measuring: 2.0 g (peak heights) and 2.0 g (heights and flow speed).
+  Valid only for the same kind of tumour recorded with the same settings.
+======================================================================
+
+Details (line made on 5 samples):
+  recording  pass_no  clusters  est_n_clu  est_sumh_clu  est_h_over_delay
+      new_1        1       120        2.0          2.02              2.02
+new_1_resuc        1       120        2.0          1.98              1.98
+No calibration for 'nothing_here' at /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmps3v5khed/no.json. Run 'python -m suctionpeaks.volume --samples TABLE' first.
+This command reads facts from file names. Prefer: python -m suctionpeaks run
+no peaks table found for: not_there (looked under /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmps0kzeico/results). Run 'analyze' on these recordings first.
+Note: this command takes the number of passes from --passes. Prefer: python -m suctionpeaks strips ID (file and passes from manifest.csv)
+wrote /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmpkks_66rq/out2/two_bursts/strips/two_bursts_strips.png  (windows starting at 10, 70, 130 s)
+This command reads facts from file names. Prefer: python -m suctionpeaks run
+
+Passes (merge gap 50 ms):
+  file conc  volume  pass_no  t_start  t_end  n_det  n_clu
+file 2 high     4.0        1     20.6  249.6    400    400
+file 2 high     4.0        2   1149.9 1379.1    400    400
+file 2 high     4.0        3   2280.0 2508.6    400    400
+file 3 high     2.0        1     23.4  207.9    200    200
+file 3 high     2.0        2   1109.2 1294.8    200    200
+file 3 high     2.0        3   2195.1 2384.5    200    200
+file 4 high     1.0        1     22.9  186.9    100    100
+file 4 high     1.0        2   1088.1 1255.1    100    100
+file 4 high     1.0        3   2156.0 2323.1    100    100
+file 5 high     1.0        1     21.9  189.5    100    100
+
+Line through zero per concentration, and errors in ml when a whole file / a whole volume is left out:
+conc                          feature  points  files  volumes  k_per_ml  loo_file_rmse  loo_file_mae  loo_file_worst  loo_volume_rmse  loo_volume_worst
+high               number of clusters      10      4        3    100.00           0.00          0.00            0.00             0.00              0.00
+high           sum of cluster heights      10      4        3  30047.13           0.02          0.02            0.04             0.02              0.04
+high sum of cluster heights / |delay|      10      4        3   6009.43           0.02          0.02            0.04             0.02              0.04
+
+In plain words: calibrated on the high-concentration phantoms. Estimating one suction pass was typically off by 0.00 ml; averaging all passes of a recording, by 0.00 ml (largest miss 0.00 ml).
+Wrote volume_estimates.csv, volume_summary.csv, volume_calibration.json and volume_estimate.png, report.html to /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmpnp28upek/out/
+This command reads facts from file names. Prefer: python -m suctionpeaks run
+
+Passes (merge gap 50 ms):
+  file   conc  volume  pass_no  t_start  t_end  n_det  n_clu
+file 2   high     4.0        1     20.2  299.8    992    400
+file 2   high     4.0        2   1199.8 1479.2   1031    400
+file 2   high     4.0        3   2379.3 2658.8   1028    400
+file 3   high     2.0        1     20.4  258.2    506    200
+file 3   high     2.0        2   1161.3 1397.8    518    200
+file 3   high     2.0        3   2298.9 2534.2    529    200
+file 4   high     1.0        1     20.0  232.9    250    100
+file 4   high     1.0        2   1133.5 1350.7    239    100
+file 4   high     1.0        3   2254.4 2470.0    243    100
+file 5   high     1.0        1     22.5  238.6    256    100
+file 6 middle     3.0        1     20.5  277.1    747    300
+file 7 middle     2.0        1     20.8  259.3    520    200
+file 7 middle     2.0        2   1159.5 1399.1    467    200
+file 8 middle     1.0        1     26.2  237.9    250    100
+file 9 middle     1.0        1     23.5  239.2    246    100
+
+Line through zero per concentration, and errors in ml when a whole file / a whole volume is left out:
+  conc                          feature  points  files  volumes  k_per_ml  loo_file_rmse  loo_file_mae  loo_file_worst  loo_volume_rmse  loo_volume_worst
+  high               number of clusters      10      4        3    100.00           0.00          0.00            0.00             0.00              0.00
+  high           sum of cluster heights      10      4        3  30032.94           0.04          0.03            0.07             0.04              0.07
+  high sum of cluster heights / |delay|      10      4        3   6006.59           0.04          0.03            0.07             0.04              0.07
+middle               number of clusters       5      4        3    100.00           0.00          0.00            0.00             0.00              0.00
+middle           sum of cluster heights       5      4        3  29648.08           0.03          0.03            0.04             0.03              0.04
+middle sum of cluster heights / |delay|       5      4        3   5929.62           0.03          0.03            0.04             0.03              0.04.........
+----------------------------------------------------------------------
+Ran 262 tests in 71.460s
+
+OK (skipped=2)
+
+
+In plain words: calibrated on the high-concentration phantoms. Estimating one suction pass was typically off by 0.00 ml; averaging all passes of a recording, by 0.00 ml (largest miss 0.00 ml).
+Wrote volume_estimates.csv, volume_summary.csv, volume_calibration.json and volume_estimate.png, report.html to /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmpppdcl5_s/out/
+
+Estimated volume for new_peaks.csv (1 pass(es), high line):
+ pass_no  t_start  t_end  n_clu  est_ml_n_clu  est_ml_sumh_clu  est_ml_h_over_delay
+       1    21.13 278.84    300           3.0             3.01                 3.01
+(This calibration file has no error figures. Run  python -m suctionpeaks.volume  again to get the plain-language result.)
+
+Estimated volume for new_peaks.csv (1 pass(es), high line):
+ pass_no  t_start  t_end  n_clu  est_ml_n_clu  est_ml_sumh_clu  est_ml_h_over_delay
+       1    21.13 278.84    300           3.0             3.01                 3.01
+
+======================================================================
+RESULT
+  Estimated volume: 3.0 ml
+  Likely between 3.0 and 3.0 ml (typical error of this method: 0.00 ml; largest error in our tests: 0.00 ml).
+  Based on 1 pass: pass 1 (300 peak clusters).
+  Inside the range we calibrated (1 to 4 ml): yes.
+  Cross-check with the other ways of measuring: 3.0 ml (peak heights) and 3.0 ml (heights and flow speed).
+  Valid for high-concentration phantoms recorded with the same settings.
+======================================================================
+This command reads facts from file names. Prefer: python -m suctionpeaks run
+No known-volume peaks tables found under /var/folders/jf/n8h_4pjd3rl_5ckt9w0dssk80000gn/T/tmp1mlsjox3 (names must contain HIGH_CONC or MIDDLE_CONC and e.g. 4ml). Run 'analyze' on the recordings first.

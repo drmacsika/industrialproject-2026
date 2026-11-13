@@ -40,7 +40,7 @@
     </button>
     <button type="button" class="card" data-card="volume" aria-pressed="false">
       <span class="card-num">3</span><span class="card-title">Estimate the volume</span>
-      <span class="card-what">How much was sucked up, worked out from the number of peaks.</span>
+      <span class="card-what">How much was sucked up, worked out from the peaks it finds.</span>
     </button>
     <button type="button" class="card" data-card="size" aria-pressed="false">
       <span class="card-num">4</span><span class="card-title">Predict a tumour size</span>
@@ -90,6 +90,7 @@
         <thead><tr><th>Cluster</th><th class="num">Time (s)</th><th class="num">Height</th><th class="num">Width (ms)</th><th class="num">Delay (ms)</th></tr></thead>
         <tbody></tbody>
       </table></div>
+      <p class="hint delay-note">A delay of -25.00 or 25.00 ms means the delay is beyond what the program can measure; it stops at 25 ms.</p>
     </div>
   </section>
 
@@ -100,12 +101,14 @@
       <p class="headline answer"></p>
       <p class="sub per-pass" hidden></p>
       <p class="sub known" hidden></p>
+      <p class="hint setup-line" hidden></p>
       <p class="reason" hidden></p>
       <div class="form-box" hidden></div>
       <p class="error" hidden></p>
     </div>
     <button type="button" class="more-toggle" aria-expanded="false" aria-controls="more-volume" hidden>See more information about this</button>
     <div id="more-volume" class="more" hidden>
+      <p class="sub loo-line" hidden></p>
       <h2>How good the method is for this kind of recording</h2>
       <p class="group-sentence"></p>
       <div class="warn warnings" hidden></div>
@@ -129,6 +132,7 @@
     <div class="main">
       <div class="progress-line busy" hidden><progress max="1" value="0"></progress> <span class="stage"></span> <span class="note"></span></div>
       <p class="headline answer"></p>
+      <p class="hint setup-line" hidden></p>
       <p class="hint unconfirmed" hidden></p>
       <div class="guard" role="note" hidden></div>
       <p class="reason" hidden></p>

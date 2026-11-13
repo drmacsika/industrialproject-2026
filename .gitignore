@@ -1,5 +1,4 @@
 cache/
-results/
 __pycache__/
 *.i16
 CLAUDE.md
