@@ -36,7 +36,7 @@ def link(out: str, rel: str, text: str) -> str:
 def _recording_summary(out: str, rid: str, threshold: float) -> dict:
     path = os.path.join(out, rid, f"t{threshold:g}", f"{rid}_summary.json")
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}

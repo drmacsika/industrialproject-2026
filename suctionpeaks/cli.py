@@ -37,7 +37,7 @@ def _check_results_folder(out_dir: str, stem: str, file: str):
         return None
     try:
         real, size, fingerprint = source_identity(file)
-        with open(summary) as f:
+        with open(summary, encoding="utf-8") as f:
             old = json.load(f)
     except (OSError, ValueError):
         return None  # an unreadable summary or file: the analysis itself reports what is wrong
@@ -88,7 +88,7 @@ def write_analysis(file: str, out_dir: str, stem: str, params: Params, cache_dir
         plot_overview(res, picture)
     except Exception as e:  # the picture is a convenience; never fail the analysis because of it
         picture = f"(picture skipped: {e})"
-    with open(os.path.join(out_dir, f"{stem}_summary.json"), "w") as f:
+    with open(os.path.join(out_dir, f"{stem}_summary.json"), "w", encoding="utf-8") as f:
         json.dump({**res.summary(), "timings": res.timings}, f, indent=1)
     return res, picture
 

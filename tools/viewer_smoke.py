@@ -78,7 +78,7 @@ def write_recording(path: str, seconds: float, peak_times, seed: int) -> None:
         a1[lo:hi] += 0.35 * h * np.exp(-0.5 * ((t[lo:hi] - tp - 0.004) / 0.0025) ** 2)
     arr = np.stack([a1, a2], axis=1).round().astype(np.int16)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w", newline="") as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         f.write("adc1,adc2\n")
         np.savetxt(f, arr, fmt="%d", delimiter=",")
 
@@ -106,7 +106,7 @@ def build_project(root: str) -> dict:
     times, seconds = passes_of([25])
     write_recording(os.path.join(root, "rec", "found_later"), seconds, times, 9)     # no ending, not in the manifest
     manifest = os.path.join(root, "manifest.csv")
-    with open(manifest, "w", newline="") as f:
+    with open(manifest, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)

@@ -204,7 +204,7 @@ def analyze_all(groups, tmp: str, checks: Checks) -> dict:
                 failed[group].append(stem)
                 continue
             print(f" {time.perf_counter() - t0:.0f} s")
-            with open(summary) as f:
+            with open(summary, encoding="utf-8") as f:
                 s = json.load(f)
             checks.count(f"{stem}: valid peaks", exp_peaks, s.get("peaks_valid"))
             checks.count(f"{stem}: clusters", exp_clusters, s.get("clusters_valid"))
@@ -214,7 +214,7 @@ def analyze_all(groups, tmp: str, checks: Checks) -> dict:
 def read_summary(folder: str, stem: str):
     path = os.path.join(folder, stem, f"t{THRESHOLD}", f"{stem}_summary.json")
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return None
@@ -249,7 +249,7 @@ def opener_checks(checks: Checks, tmp: str) -> None:
     d = os.path.join(base, "b")
     os.makedirs(d)
     bad = os.path.join(d, "not_a_recording")
-    with open(bad, "w") as f:
+    with open(bad, "w", encoding="utf-8") as f:
         f.write("time,value\n1,2\n3,4\n")
     code, out = run(["-m", "suctionpeaks", "analyze", bad, *t, "--cache-dir", os.path.join(d, "cache"),
                      "--out", os.path.join(d, "out")])
@@ -278,7 +278,7 @@ def opener_checks(checks: Checks, tmp: str) -> None:
         found = {}
         for m in sorted(os.listdir(cache)):
             if m.endswith(".meta.json"):
-                with open(os.path.join(cache, m)) as f:
+                with open(os.path.join(cache, m), encoding="utf-8") as f:
                     found[m] = f.read()
         return found
 
@@ -307,7 +307,7 @@ def opener_checks(checks: Checks, tmp: str) -> None:
 def check_line(checks: Checks, label: str, cal_path: str, slopes: dict, errors: dict, slope_of, error_of,
                slope_unit: str, error_text: str) -> None:
     try:
-        with open(cal_path) as f:
+        with open(cal_path, encoding="utf-8") as f:
             cal = json.load(f)
     except Exception as e:
         for feat in FEATURES:
@@ -470,7 +470,7 @@ def estimate_checks(checks: Checks, tmp: str) -> None:
     code, text = run(["-m", "suctionpeaks", "run", *t])
     checks.count("holdout run: exit code", 0, code)
     try:
-        with open(os.path.join(out, "calibration", "tumour_high", "calibration.json")) as f:
+        with open(os.path.join(out, "calibration", "tumour_high", "calibration.json"), encoding="utf-8") as f:
             cal = json.load(f)
         n_rec, slope = len(cal["recordings"]), float(cal["calibration"]["n_clu"]["k_per_unit"])
     except Exception:

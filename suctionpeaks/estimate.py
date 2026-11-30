@@ -58,7 +58,7 @@ def safe_name(text: str) -> str:
 
 def read_calibration(folder: str) -> dict:
     """calibration.json of a group, plus its folder and its by_sample.csv table (None when missing)."""
-    with open(os.path.join(folder, "calibration.json")) as f:
+    with open(os.path.join(folder, "calibration.json"), encoding="utf-8") as f:
         cal = json.load(f)
     cal["folder"] = folder
     p = os.path.join(folder, "by_sample.csv")

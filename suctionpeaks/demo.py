@@ -267,6 +267,6 @@ def run_demo(reference: str, out_dir: str, params: Params | None = None, plateau
     lines.append("7. WINDOWS OF 15 PEAKS (median height decides the class)")
     lines.append(wins.to_string(index=False, float_format=lambda x: f"{x:.1f}"))
     text = "\n".join(lines)
-    with open(os.path.join(out_dir, "demo_summary.txt"), "w") as f:
+    with open(os.path.join(out_dir, "demo_summary.txt"), "w", encoding="utf-8") as f:
         f.write(text + "\n")
     return text

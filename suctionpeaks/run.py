@@ -83,7 +83,7 @@ def up_to_date(full_path: str, folder: str, rid: str, threshold: float) -> bool:
     from .io import source_identity
 
     try:
-        with open(summary) as f:
+        with open(summary, encoding="utf-8") as f:
             s = json.load(f)
         _, size, fingerprint = source_identity(full_path)
         return (bool(s.get("source_fingerprint")) and s.get("source_fingerprint") == fingerprint
@@ -467,7 +467,7 @@ def calibrate_groups(m: pd.DataFrame, out: str, threshold: float, manifest_path:
                     for r in summary.itertuples()}
         sources = group_sources(g)
         confirmed = facts_confirmed(sources)
-        with open(os.path.join(folder, "calibration.json"), "w") as f:
+        with open(os.path.join(folder, "calibration.json"), "w", encoding="utf-8") as f:
             json.dump(dict(material=material, concentration=conc, group=name, unit=unit, merge_gap_ms=gap_ms,
                            thresholds=[float(threshold)], results_dirs=[out], manifest=manifest_path,
                            amount_min=float(res["volume"].min()), amount_max=float(res["volume"].max()),

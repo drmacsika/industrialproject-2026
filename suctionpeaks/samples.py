@@ -120,7 +120,7 @@ def evaluate_material(df: pd.DataFrame):
 
 def add_phantom_line(res: pd.DataFrame, calibration_json: str, conc: str = "high") -> pd.DataFrame:
     """Columns phantom_<feature>: the phantom line (ml per feature unit) applied to these recordings."""
-    with open(calibration_json) as f:
+    with open(calibration_json, encoding="utf-8") as f:
         cal = json.load(f)["calibration"][conc]
     out = res.copy()
     for feat, _ in RUNGS:
@@ -216,7 +216,7 @@ def run(a) -> int:
                                     loo_sample_rmse_per_sample=float(r.loo_sample_rmse_per_sample),
                                     loo_sample_worst_per_sample=float(r.loo_sample_worst_per_sample))
                     for r in summary.itertuples()}
-        with open(os.path.join(out, "samples_calibration.json"), "w") as f:
+        with open(os.path.join(out, "samples_calibration.json"), "w", encoding="utf-8") as f:
             json.dump(dict(material=material, unit=unit, merge_gap_ms=a.merge_gap_ms, thresholds=thresholds,
                            results_dirs=dirs, amount_min=float(res["volume"].min()), amount_max=float(res["volume"].max()),
                            accuracy=accuracy, calibration=calib), f, indent=2)
@@ -285,7 +285,7 @@ def run_predict(a) -> int:
         else:
             print(f"No calibration for '{a.material}' at {cal_path}. Run 'python -m suctionpeaks.volume --samples TABLE' first.")
         return 2
-    with open(cal_path) as f:
+    with open(cal_path, encoding="utf-8") as f:
         cal = json.load(f)
     gap = cal.get("merge_gap_ms", a.merge_gap_ms)
     rows = []
@@ -315,7 +315,7 @@ def run_predict(a) -> int:
                                 f"Valid only for the same kind of {a.material} recorded with the same settings.")
         print("\n" + text)
         stamp = out["recording"].iloc[0]
-        with open(os.path.join(os.path.dirname(cal_path) or ".", f"estimate_{stamp}.txt"), "w") as f:
+        with open(os.path.join(os.path.dirname(cal_path) or ".", f"estimate_{stamp}.txt"), "w", encoding="utf-8") as f:
             f.write(text + "\n")
     else:
         print("(This calibration file has no error figures. Run  python -m suctionpeaks.volume --samples TABLE  again to "

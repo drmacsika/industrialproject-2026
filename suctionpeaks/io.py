@@ -110,7 +110,7 @@ def _signature(real: str) -> dict:
 
 def _read_meta(meta_path: str):
     try:
-        with open(meta_path) as f:
+        with open(meta_path, encoding="utf-8") as f:
             meta = json.load(f)
         return meta if isinstance(meta, dict) else None
     except (OSError, ValueError):
@@ -119,7 +119,7 @@ def _read_meta(meta_path: str):
 
 def _write_meta(meta_path: str, meta: dict) -> None:
     tmp = meta_path + ".tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         json.dump(meta, f)
     os.replace(tmp, meta_path)
 

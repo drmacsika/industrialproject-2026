@@ -110,7 +110,7 @@ def table_threshold(peaks_path: str):
     """Threshold the table was made with, read from the matching _summary.json, or None."""
     sj = peaks_path[: -len("_peaks.csv")] + "_summary.json"
     try:
-        with open(sj) as f:
+        with open(sj, encoding="utf-8") as f:
             return float(json.load(f)["threshold"])
     except Exception:
         return None
@@ -418,7 +418,7 @@ def main(argv=None) -> int:
     os.makedirs(a.out, exist_ok=True)
 
     if a.predict and not a.results_dir and os.path.exists(cal_path):
-        with open(cal_path) as f:
+        with open(cal_path, encoding="utf-8") as f:
             cal = json.load(f)
         _print_predictions(a, cal)
         return 0
@@ -447,7 +447,7 @@ def main(argv=None) -> int:
     summary.round(4).to_csv(os.path.join(a.out, "volume_summary.csv"), index=False)
     acc = accuracy_table(res, summary)
     vrange = {c: [float(g["volume"].min()), float(g["volume"].max())] for c, g in res.groupby("conc")}
-    with open(os.path.join(a.out, "volume_calibration.json"), "w") as f:
+    with open(os.path.join(a.out, "volume_calibration.json"), "w", encoding="utf-8") as f:
         json.dump(dict(merge_gap_ms=a.merge_gap_ms, thresholds=thresholds, results_dirs=dirs, volume_range=vrange,
                        accuracy=acc, calibration=calib), f, indent=2)
     make_figure(res, summary, a.merge_gap_ms, thresholds, os.path.join(a.out, "volume_estimate.png"))

@@ -110,7 +110,7 @@ def conversion_speed(cache_dir: str):
         if not n.endswith(".meta.json"):
             continue
         try:
-            with open(os.path.join(cache_dir, n)) as f:
+            with open(os.path.join(cache_dir, n), encoding="utf-8") as f:
                 meta = json.load(f)
             secs, size = float(meta.get("convert_seconds") or 0), float((meta.get("source") or {}).get("size") or 0)
             if secs > 1 and size > 0:
@@ -398,7 +398,7 @@ def summary_counts(out: str, rid: str, threshold: float) -> dict | None:
     """Valid peaks and peak clusters of the whole recording, from <out>/<id>/t<threshold>/<id>_summary.json."""
     p = os.path.join(out, rid, f"t{threshold:g}", f"{rid}_summary.json")
     try:
-        with open(p) as f:
+        with open(p, encoding="utf-8") as f:
             s = json.load(f)
     except (OSError, ValueError):
         return None
@@ -434,7 +434,7 @@ def _saved_seconds(out: str, rid: str, threshold: float):
     """Seconds the last analysis of rid took on this computer (timings.total_s of its summary), or None."""
     p = os.path.join(out, rid, f"t{threshold:g}", f"{rid}_summary.json")
     try:
-        with open(p) as f:
+        with open(p, encoding="utf-8") as f:
             return float(json.load(f)["timings"]["total_s"])
     except (OSError, ValueError, KeyError, TypeError):
         return None
