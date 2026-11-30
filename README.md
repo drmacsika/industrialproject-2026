@@ -84,8 +84,7 @@ the others, leaving that sample out. That is the "typical error".
 
 ## Install
 
-The program was written and tested with Python 3.13 on macOS (Apple M1 Pro). Other versions and systems were not
-tested.
+The program was written and tested with Python 3.13.
 
 Open a terminal in the project folder and make a fresh environment:
 
