@@ -1,4 +1,4 @@
-# suctionpeaks
+# Industrial Project 2026
 
 This program reads recordings from a suction sensor, finds the peaks in them, and estimates how much material was
 sucked up. It is set up with samples whose amount is known, with one line for each material and concentration. It then
