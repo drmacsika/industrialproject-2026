@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
@@ -10,8 +10,6 @@ from .io import FS, Recording
 from .signal import (
     Plateau,
     baseline_samples,
-    block_baseline,
-    find_plateaus,
     smooth,
 )
 

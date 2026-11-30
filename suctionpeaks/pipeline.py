@@ -5,12 +5,11 @@ import os
 import time
 from dataclasses import dataclass, field
 
-import numpy as np
 import pandas as pd
 
 from .detect import CHUNK, Params, apply_plateaus, auto_class_bounds, classify_height, detect_range, segment_table, window_table
 from .clusters import DEFAULT_GAP_MS, add_clusters
-from .io import FS, Recording, open_recording
+from .io import Recording, open_recording
 from .signal import block_baseline, find_plateaus
 
 

@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 from .detect import Params, apply_plateaus, detect_range, window_table, CHUNK
-from .io import BLOCK, FS, open_recording
+from .io import BLOCK, FS
 from .pipeline import analyze, format_timings
 from .signal import baseline_samples, block_baseline, find_plateaus, smooth
 
@@ -141,7 +141,7 @@ def run_demo(reference: str, out_dir: str, params: Params | None = None, plateau
             ax.text((a + b_) / 2, 0.97, f"{g}: {n} of {exp}", ha="center", va="top", fontsize=10, transform=ax.get_xaxis_transform())
         ax.scatter(v["time_s"], v["height2"], s=14, color="k", zorder=3, label="detected peaks")
         ax.axhline(p.threshold, color="r", ls="--", lw=1, label=f"threshold {p.threshold:.0f}")
-        ax.set_title(f"3. Detected peaks (adc2) versus the known group structure")
+        ax.set_title("3. Detected peaks (adc2) versus the known group structure")
         ax.set_xlabel("time (s)")
         ax.set_ylabel("counts above baseline")
         ax.legend(loc="center right")
