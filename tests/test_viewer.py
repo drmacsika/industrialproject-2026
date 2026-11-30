@@ -25,7 +25,7 @@ from suctionpeaks import estimate as E
 from suctionpeaks import viewer_data as V
 from suctionpeaks.checks import load_peaks
 from suctionpeaks.io import FS, convert_csv
-from suctionpeaks.viewer_api import FOLDER_REASON, VIEWER_SOURCE, create_viewer, guard_sentence
+from suctionpeaks.viewer_api import FOLDER_REASON, KNOWN_AMOUNT_HELP, VIEWER_SOURCE, create_viewer, guard_sentence
 from suctionpeaks.viewer_jobs import JobRunner
 from test_estimate import EstimateProject
 
@@ -780,11 +780,15 @@ class Volume(Viewer):
         self.copy(self.small, "rec/ref.csv")
         self.row("ref", "rec/ref.csv", material="reference", conc="", amount="", unit="", sample="ref")
         self.write_manifest()
-        self.assertEqual(self.volume("ref"), {"state": "none", "reason": "This recording is marked as a reference in "
-                         "the list of recordings, so no volume is estimated for it."})
+        ref = self.volume("ref")
+        self.assertEqual(ref["state"], "none")
+        self.assertTrue(ref["reason"].startswith("No volume is estimated for this recording because it is marked as "
+                                                 "a reference."))
+        self.assertIn("A volume is worked out by comparing", ref["reason"])
+        self.assertTrue(ref["reason"].endswith(KNOWN_AMOUNT_HELP))
         d = self.volume("sig")
         self.assertEqual(d["reason"], "There are no recordings of phantom (low concentration) with a known amount, so "
-                                      "there is nothing to compare this recording with yet.")
+                                      "there is nothing to compare this recording with yet.\n" + KNOWN_AMOUNT_HELP)
 
     def test_a_group_that_can_never_be_calibrated_says_why_without_a_job(self):
         self.add_group("tumour", "middle", "g", [2, 2], 60, seed=7)
@@ -1004,7 +1008,8 @@ class Predict(Viewer):
     def test_no_calibration_gives_one_sentence(self):
         r = self.predict("sig")
         self.assertEqual(r, {"state": "none", "reason": "There are no recordings of phantom (low concentration) with a "
-                             "known amount, so there is nothing to compare this recording with yet."})
+                             "known amount, so there is nothing to compare this recording with yet.\n"
+                             + KNOWN_AMOUNT_HELP})
 
     def test_a_recording_without_results_is_analysed_first(self):
         self.copy(self.small, "rec/late.csv")

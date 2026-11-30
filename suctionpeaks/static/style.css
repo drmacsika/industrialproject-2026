@@ -70,7 +70,7 @@ main { padding: 16px 18px 60px; max-width: 1280px; }
 .headline { font-size: 26px; font-weight: 700; margin: 6px 0 2px; }
 .headline.unreliable { color: #9a5524; }
 .sub { font-size: 18px; margin: 2px 0 6px; }
-.reason { font-size: 17px; background: #fff; border-left: 5px solid var(--muted); padding: 10px 14px; border-radius: 6px; }
+.reason { white-space: pre-line; font-size: 17px; background: #fff; border-left: 5px solid var(--muted); padding: 10px 14px; border-radius: 6px; }
 .guard { background: var(--warn-bg); border-left: 5px solid var(--warn); padding: 10px 14px; border-radius: 6px; margin: 8px 0;
          max-width: 900px; }
 .more-toggle { margin: 16px 0 6px; background: #fff; color: var(--green); border-color: var(--green); }

@@ -69,8 +69,14 @@ STALE = {                       # why a preparation is needed, in plain words (t
     "recording": "a recording has changed since it was made",
     "own": "this recording has not been read yet",
 }
-FOLDER_REASON = ("This needs the list of recordings (the manifest). Start the viewer with: python -m suctionpeaks "
-                 "serve --manifest manifest.csv")
+KNOWN_AMOUNT_HELP = ("Name recordings with a known amount like suction_HIGH_CONC_4ml.csv, "
+                     "suction_MIDDLE_CONC_2ml.csv or high_2gr.csv, put them in your data folder, delete "
+                     "manifest.draft.csv if it is there, and run:\n"
+                     "python -m suctionpeaks manifest draft --data \"data\"")
+FOLDER_REASON = ("This needs a manifest: a list of recordings with a known amount to compare with.\n"
+                 + KNOWN_AMOUNT_HELP + "\nThen start the viewer with:\n"
+                 "python -m suctionpeaks serve --manifest \"manifest.draft.csv\"\n"
+                 "To see it work, follow the Quick start with the example in the README.")
 FORM_WORDS = (("--material", "\"What is it\""), ("--amount", "\"Amount\""), ("--unit", "\"Unit\""),
               ("--passes", "\"How many suction passes\""), ("--id", "the id"))
 
@@ -475,13 +481,17 @@ class Viewer:
         from .run import PHANTOM, calibration_groups, group_folder_name, up_to_date, why_not_calibrated
         from .volume import DEFAULT_GAP_MS
 
-        noun = "no volume is estimated" if purpose == "volume" else "no size is predicted"
+        noun = "No volume is estimated" if purpose == "volume" else "No size is predicted"
+        worked_out = "A volume" if purpose == "volume" else "A size"
         if self.mode == "folder":
             return dict(state="none", reason=FOLDER_REASON)
         own = m[m["id"] == r.id] if purpose == "volume" else m[m["sample"].astype(str) == str(r.sample)]
         if (own["role"] == REFERENCE).any():
-            return dict(state="none", reason=f"This recording is marked as a reference in the list of recordings, so "
-                                             f"{noun} for it.")
+            return dict(state="none", reason=f"{noun} for this recording because it is marked as a reference. It is "
+                                             "a test recording, or the program could not tell what it is from its "
+                                             f"name.\n{worked_out} is worked out by comparing a recording with "
+                                             "recordings of the same kind that have a known amount.\n"
+                                             + KNOWN_AMOUNT_HELP)
         keys = list(dict.fromkeys(zip(own["material"], own["concentration"])))
         if len(keys) > 1:
             return dict(state="none", reason=f"The recordings of the sample \"{r.sample}\" are of different kinds ("
@@ -490,7 +500,8 @@ class Viewer:
         groups = {k: g for k, g in calibration_groups(m)}
         if key not in groups:
             return dict(state="none", reason=f"There are no recordings of {_kind_text(key)} with a known amount, so "
-                                             "there is nothing to compare this recording with yet.")
+                                             "there is nothing to compare this recording with yet.\n"
+                                             + KNOWN_AMOUNT_HELP)
         g = groups[key]
         need_keys = [key] + [k for k in groups if k[0].lower() == PHANTOM and k[1] == key[1] and k != key]
         ids = list(dict.fromkeys(list(own["id"]) + [i for k in need_keys for i in groups[k]["id"]]))

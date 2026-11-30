@@ -4,6 +4,73 @@ This program reads recordings from a suction sensor, finds the peaks in them, an
 sucked up. It is set up with samples whose amount is known, with one line for each material and concentration. It then
 predicts the amount in a recording whose amount is not known.
 
+## Install
+
+The program was written and tested with Python 3.13.
+
+Open a terminal in the project folder and make a fresh environment:
+
+```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Run the tests (a few minutes):
+
+```
+python -W ignore -m unittest discover -s tests
+```
+
+## Quick start with the example
+
+1. Create the environment and install the requirements
+```
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+2. Make the example recordings
+```
+python tools/make_example.py
+```
+
+It creates an example/data folder (about 12 MB).
+
+Make the recordings (about 12 MB, in "example/data/"):
+
+3. Run the example to test setup
+```
+python -m suctionpeaks run --manifest "example/manifest.csv" --out "example/results" --cache-dir "example/cache"
+```
+
+It ends with a SUMMARY block
+
+4. Start the web page
+```
+python -m suctionpeaks serve --manifest "example/manifest.csv" --out "example/results" --cache-dir "example/cache"
+```
+Open http://127.0.0.1:8000 in your browser.
+
+## Use your own recordings
+
+1. Create a folder named "data" next to "manifest.csv" and put your recordings in it.
+
+2. Run the command below to generate a manifest file, "manifest.draft.csv":
+
+```
+python -m suctionpeaks manifest draft --data "data"
+```
+
+3. Start the web page, then open http://127.0.0.1:8000 in a browser (stop it with Ctrl+C):
+
+```
+python -m suctionpeaks serve --manifest "manifest.draft.csv"
+```
+
+4. Pick your recording and press Open. Card 2, See the peaks, shows its peaks.
+
 ## The four main features
 
 Each one can be done in the web page (start it with `python -m suctionpeaks serve`, then open
@@ -82,78 +149,6 @@ counts its peak groups and reads the amount from that line. In the manifest, a f
 blank cell means "predict this one". To show how far off the program can be, it also guesses each known sample from
 the others, leaving that sample out. That is the "typical error".
 
-## Install
-
-The program was written and tested with Python 3.13.
-
-Open a terminal in the project folder and make a fresh environment:
-
-```
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Run the tests (a few minutes):
-
-```
-python -W ignore -m unittest discover -s tests
-```
-
-It ends with a line that starts with "OK". Some tests are skipped on a computer without our own recordings; that is
-expected. All commands in this README are run from the project folder with the environment on.
-
-## Quick start with the example
-
-The example is made up: five recordings of a few seconds each, described in "example/manifest.csv". Its peaks are
-clean, so its errors are much smaller than on real recordings. It shows how the program works, not how good it is.
-
-1. Make the recordings (about 12 MB, in "example/data/"):
-
-<!-- check -->
-```
-python tools/make_example.py
-```
-
-2. Analyse, check, calibrate and predict everything in the example manifest:
-
-<!-- check -->
-```
-python -m suctionpeaks run --manifest "example/manifest.csv" --out "example/results" --cache-dir "example/cache"
-```
-
-   It ends with a summary. You should see "phantom/high: 4 recordings, 1 to 4 ml" under "Calibrated", and a RESULT
-   block that starts with "Estimated phantom amount: 2.5 ml". The amount of "sample_to_predict" is left blank in the
-   manifest; the made-up truth is 2.5 ml.
-
-3. Open "example/results/index.html" in a browser. Or look at it in the web page:
-   `python -m suctionpeaks serve --manifest "example/manifest.csv" --out "example/results" --cache-dir "example/cache"`.
-
-## Use your own recordings
-
-1. Put your recordings in the "data" folder next to manifest.csv. A recording is a text file. Its first line is
-   adc1,adc2. Every line after it is one pair of numbers. The program expects 50,000 lines for each second. The file
-   name and ending do not matter: the program looks inside the file to see if it is a recording. If your recordings
-   are in another folder, name that folder in the next step (--data "path/to/folder"), or write the full path in the
-   "path" column of the manifest. The program only looks in the folder you name. It does not search your whole
-   computer, and it does not look inside subfolders. A file with only pairs of numbers, without the first line
-   adc1,adc2, works too. The numbers are whole sensor counts from 0 to 32767. The program reads every recording as
-   50,000 lines per second, which sets the time axis.
-2. Make a first version of the manifest (it never overwrites one that exists; then it writes "manifest.draft.csv"):
-
-   ```
-   python -m suctionpeaks manifest draft --data "data"
-   ```
-
-3. Open "manifest.csv" and check every row: the material, the concentration, the amount, the number of suction
-   passes, which recordings belong to one sample, and above all the `source`. Facts the draft read from a file name
-   say "file name (unconfirmed)".
-4. Check the table, then run everything:
-
-   ```
-   python -m suctionpeaks manifest validate
-   python -m suctionpeaks run
-   ```
 
    A problem in the manifest stops `run` at once, with the row and the reason. A recording that has not changed since
    its last analysis is skipped as "up to date", so a second run takes seconds. Options: `--threshold 85`,
